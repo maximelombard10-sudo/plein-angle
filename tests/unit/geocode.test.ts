@@ -70,4 +70,16 @@ describe('géocodage avec secours', () => {
     const g = new Geocoder('https://photon.example', 'https://nominatim.example', fetchImpl);
     expect(await g.search('Nulle part', { explicit: true })).toEqual([]);
   });
+  it('recherches de secours concurrentes strictement espacées de 1,1 s', async () => {
+    let time = 0;
+    const fallbackTimes: number[] = [];
+    const g = new Geocoder('https://photon.example', 'https://nominatim.example', (async (url: string) => {
+      if (url.includes('photon')) throw new TypeError('network');
+      fallbackTimes.push(time);
+      return new Response(JSON.stringify(nominatimOk));
+    }) as typeof fetch, () => time, async ms => { time += ms; });
+    await Promise.all(['Annecy', 'Grenoble', 'Chambéry'].map(q => g.search(q, { explicit: true })));
+    expect(fallbackTimes).toEqual([0, 1100, 2200]);
+  });
+
 });

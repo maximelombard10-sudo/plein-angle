@@ -44,16 +44,16 @@ Tracé rééchantillonné tous les 20 m et indexé dans une grille de 40 m. Un p
 
 ## 5. Génération de boucles
 
-Entrées : départ, distance (ou durée convertie avec la vitesse moyenne du profil : 52 / 65 / 80 km/h), profil, direction facultative, numéro de proposition.
+Entrées : départ, distance (ou durée convertie initialement avec la vitesse moyenne du profil : 52 / 65 / 80 km/h), profil, direction facultative, numéro de proposition.
 
 1. **Forme** : 3 points (boucle < 40 km) ou 4 points répartis sur un cercle passant par le départ. Rayon = distance / (tortuosité × périmètre du polygone), tortuosité 1,45 / 1,35 / 1,25 selon le profil. Légère variation aléatoire **déterministe** (graine = position + numéro de proposition).
 2. **Accroche des points générés** limitée aux routes de classe ≥ « tertiaire » (`search_filter.min_road_class`) : écarte pistes, chemins de service et la plupart des culs-de-sac. Type `break_through` : demi-tour interdit au point.
 3. **Exploration** : 4 directions (ou 3 autour de la direction demandée).
 4. **Affinage itératif** du meilleur candidat non encore affiné :
-   - écart de distance > 6 % → rayon corrigé proportionnellement ;
+   - écart à l’objectif > 6 % → rayon corrigé proportionnellement (km demandés, ou minutes réelles renvoyées par le moteur) ;
    - tronçon répété → suppression du point généré au contact de la portion répétée (cul-de-sac probable), sinon déplacement ; puis **exclusion ciblée** (`exclude_locations`, un point tous les ~250 m sur les portions répétées, 50 maximum — limite du serveur public), cumulée d'une itération à l'autre.
-5. **Budget** : 12 requêtes au plus (≈ 13 s à 1 requête/s). Sélection finale par le score du profil.
-6. **Avertissements** : écart de distance > 15 %, tronçon répété restant, portion commune près du départ, voie rapide non évitée (Sinueux), péage, bac, restrictions horaires, échecs partiels, revêtement non goudronné détecté a posteriori.
+5. **Budget** : 12 propositions demandées au plus (hors nouvelles tentatives réseau et contrôle de revêtement). Si le service reste indisponible après ses tentatives, arrêter l’exploration et conserver la meilleure route déjà calculée. Sélection finale par le score du profil, avec écart réel à l’objectif.
+6. **Avertissements** : écart de distance ou de durée > 15 %, tronçon répété restant, portion commune près du départ, voie rapide non évitée (Sinueux), péage, bac, restrictions horaires, échecs partiels, revêtement non goudronné détecté a posteriori.
 
 « Autre proposition » incrémente le numéro de proposition : directions et variations différentes.
 

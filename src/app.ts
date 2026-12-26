@@ -57,6 +57,7 @@ export class App {
   private draft: Draft;
   private view: View = 'plan';
   private busy: AbortController | null = null;
+  private surfaceCheck: AbortController | null = null;
   private pickTarget: 'start' | 'end' | 'via' | null = null;
   private startInput!: PlaceInput;
   private endInput!: PlaceInput;
@@ -261,13 +262,13 @@ export class App {
       if (!Number.isFinite(v)) return;
       const bounded = Math.min(Number(num.max), Math.max(Number(num.min), Math.round(v)));
       if (type.value === 'distance') d.distanceKm = bounded; else d.durationMin = bounded;
-      this.invalidate(false);
+      this.invalidate();
     };
-    type.addEventListener('change', () => { d.targetType = type.value as Draft['targetType']; sync(); this.invalidate(false); });
+    type.addEventListener('change', () => { d.targetType = type.value as Draft['targetType']; sync(); this.invalidate(); });
     num.addEventListener('change', () => { apply(Number(num.value)); sync(); });
     range.addEventListener('input', () => { num.value = range.value; apply(Number(range.value)); });
     const row = h('div', { class: 'target-row', hidden: d.mode === 'itineraire' && !d.useTarget }, type, num, range);
-    use.addEventListener('change', () => { d.useTarget = use.checked; row.hidden = !use.checked; this.invalidate(false); });
+    use.addEventListener('change', () => { d.useTarget = use.checked; row.hidden = !use.checked; this.invalidate(); });
     box.append(row);
     return box;
   }
@@ -374,13 +375,24 @@ export class App {
     this.renderMapPoints();
     const d = this.draft;
     // recalcul automatique si un parcours était affiché
-    if (d.route && this.canCompute()) void this.compute(false);
-    else this.invalidate();
+    const recompute = !!d.route && this.canCompute();
+    this.invalidate();
+    if (recompute) void this.compute(false);
   }
 
-  private invalidate(clearRoute = true) {
+  private cancelPending() {
+    const running = this.busy;
+    this.busy = null;
+    running?.abort();
+    this.surfaceCheck?.abort();
+    this.surfaceCheck = null;
+    if (running) this.setBusy(false);
+  }
+
+  private invalidate() {
+    this.cancelPending();
     this.draft.dirty = true;
-    if (clearRoute && this.draft.route) {
+    if (this.draft.route) {
       this.draft.route = null;
       this.draft.zones = [];
       this.map.setRoute([]);
@@ -449,7 +461,17 @@ export class App {
 
   private onPointMoved(id: string, p: LatLng) {
     const d = this.draft;
-    const relabel = (w: WP) => { w.lat = p.lat; w.lon = p.lon; w.label = ''; w.generated = false; void this.geocoder.reverse(p).then((r) => { if (r) { w.label = r.label; this.renderVias(); if (w === d.start) this.startInput.value = r.label; if (w === d.end) this.endInput.value = r.label; } }); };
+    const relabel = (w: WP) => {
+      w.lat = p.lat; w.lon = p.lon; w.label = ''; w.generated = false;
+      void this.geocoder.reverse(p).then((r) => {
+        if (!r || this.draft !== d || w.lat !== p.lat || w.lon !== p.lon) return;
+        if (w !== d.start && w !== d.end && !d.vias.includes(w)) return;
+        w.label = r.label;
+        this.renderVias();
+        if (w === d.start) this.startInput.value = r.label;
+        if (w === d.end) this.endInput.value = r.label;
+      });
+    };
     if (d.start?.id === id) { relabel(d.start); this.startInput.value = '…'; }
     else if (d.end?.id === id) { relabel(d.end); this.endInput.value = '…'; }
     else {
@@ -504,12 +526,17 @@ export class App {
     if (!d.start) { toast('Indiquez un point de départ.', 'warn'); this.startInput.focus(); return; }
     if (d.mode === 'itineraire' && !d.returnToStart && !d.end) { toast('Indiquez une arrivée, ou cochez « Retour au point de départ ».', 'warn'); this.endInput.focus(); return; }
     if (d.mode === 'itineraire' && d.returnToStart && !d.vias.length) { toast('Pour revenir au départ, ajoutez au moins une étape ou choisissez le mode Boucle.', 'warn'); return; }
-    this.busy?.abort();
+    this.cancelPending();
+    if (newVariant) {
+      d.variant++; d.vias = d.vias.filter((v) => !v.generated); d.locked = false;
+      this.invalidate(); this.renderVias();
+    }
     const ctrl = new AbortController();
     this.busy = ctrl;
-    if (newVariant) { d.variant++; d.vias = d.vias.filter((v) => !v.generated); d.locked = false; }
     this.setBusy(true);
-    const progress = (done: number, total: number, msg: string) => this.setProgress(done / Math.max(total, 1), msg);
+    const progress = (done: number, total: number, msg: string) => {
+      if (this.busy === ctrl && !ctrl.signal.aborted) this.setProgress(done / Math.max(total, 1), msg);
+    };
     try {
       let r: PlanResult;
       const target = this.target();
@@ -523,10 +550,13 @@ export class App {
           exact: d.locked,
         }, progress, ctrl.signal);
       }
-      if (ctrl.signal.aborted) return;
+      if (ctrl.signal.aborted || this.busy !== ctrl || this.draft !== d) return;
       this.applyResult(r);
-      void this.checkSurface(r, ctrl.signal);
+      const surface = new AbortController();
+      this.surfaceCheck = surface;
+      void this.checkSurface(r, d.route!, surface);
     } catch (e) {
+      if (this.busy !== ctrl || this.draft !== d) return;
       if (e instanceof RoutingError && e.code === 'aborted') { toast('Calcul annulé.', 'info'); return; }
       const msg = e instanceof Error ? e.message : String(e);
       this.renderError(msg);
@@ -565,20 +595,23 @@ export class App {
     this.updateSummary();
     if (this.isMobile()) this.setSheet('mid');
     document.getElementById('result')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    setTimeout(() => this.map.fit(simplified, this.panelWidth()), this.isMobile() ? 280 : 0);
+    const displayedRoute = d.route;
+    setTimeout(() => { if (this.draft.route === displayedRoute) this.map.fit(simplified, this.panelWidth()); }, this.isMobile() ? 280 : 0);
     announce(`Parcours calculé : ${formatKm(b.route.lengthKm)}, ${formatDuration(b.route.timeS)}.${r.warnings.length ? ` ${r.warnings.length} avertissement(s).` : ''}`);
   }
 
-  private async checkSurface(r: PlanResult, signal: AbortSignal) {
+  private async checkSurface(r: PlanResult, route: StoredRoute, controller: AbortController) {
+    const signal = controller.signal;
     try {
       const st = await this.router.edgeStats(r.best.route.polyline6, signal);
-      if (!st || signal.aborted || !this.draft.route) return;
+      if (!st || signal.aborted || this.draft.route !== route) return;
       if (st.unpavedKm >= 0.3) {
         const w = { code: 'unpaved', severity: 'warn' as const, message: `Environ ${formatKm(st.unpavedKm)} de revêtement non goudronné selon OpenStreetMap (souvent à proximité d’un point que vous avez placé).` };
-        this.draft.route.warnings.push(w);
-        this.renderResult(null, true);
+        route.warnings.push(w);
+        this.renderResult(r, true);
       }
     } catch { /* contrôle facultatif */ }
+    finally { if (this.surfaceCheck === controller) this.surfaceCheck = null; }
   }
 
   private setBusy(on: boolean) {
@@ -690,6 +723,7 @@ export class App {
 
   /** Ouvre une sortie enregistrée dans le planificateur. */
   openOuting(o: Outing) {
+    this.cancelPending();
     const d = this.emptyDraft(o.mode, o.profile);
     d.id = o.id;
     d.name = o.name;
@@ -718,6 +752,7 @@ export class App {
   }
 
   newOuting() {
+    this.cancelPending();
     const s = this.store.settings;
     this.draft = this.emptyDraft(s.defaultMode, s.defaultProfile);
     this.map.setRoute([]);

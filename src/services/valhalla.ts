@@ -88,7 +88,7 @@ const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export class ValhallaClient implements Router {
   private queue: Promise<unknown> = Promise.resolve();
-  private last = 0;
+  private last = -Infinity;
   private readonly o: Required<Omit<ValhallaOptions, 'fetchImpl'>> & { fetchImpl: typeof fetch };
 
   constructor(opts: ValhallaOptions) {
@@ -104,17 +104,31 @@ export class ValhallaClient implements Router {
     };
   }
 
-  /** Exécute fn en respectant l'intervalle minimal entre deux requêtes. */
-  private schedule<T>(fn: () => Promise<T>): Promise<T> {
+  /** Annule l'attente côté appelant sans laisser de rejet non géré. */
+  private abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+    if (!signal) return promise;
+    return new Promise<T>((resolve, reject) => {
+      const abort = () => { cleanup(); reject(routingError('aborted')); };
+      const cleanup = () => signal.removeEventListener('abort', abort);
+      signal.addEventListener('abort', abort, { once: true });
+      promise.then((value) => { cleanup(); resolve(value); }, (err) => { cleanup(); reject(err); });
+      if (signal.aborted) abort();
+    });
+  }
+
+  /** Exécute fn en respectant l'intervalle minimal entre requêtes réellement envoyées. */
+  private schedule<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     const run = async () => {
+      if (signal?.aborted) throw routingError('aborted');
       const wait = this.last + this.o.minIntervalMs - this.o.now();
-      if (wait > 0) await this.o.sleep(wait);
+      if (wait > 0) await this.abortable(this.o.sleep(wait), signal);
+      if (signal?.aborted) throw routingError('aborted');
       this.last = this.o.now();
       return fn();
     };
     const p = this.queue.then(run, run);
     this.queue = p.catch(() => undefined);
-    return p;
+    return this.abortable(p, signal);
   }
 
   private async post(path: string, body: unknown, signal?: AbortSignal): Promise<any> {
@@ -122,13 +136,13 @@ export class ValhallaClient implements Router {
     for (;;) {
       if (signal?.aborted) throw routingError('aborted');
       try {
-        return await this.schedule(() => this.postOnce(path, body, signal));
+        return await this.schedule(() => this.postOnce(path, body, signal), signal);
       } catch (e) {
         const err = e instanceof RoutingError ? e : routingError('network', String(e));
         const retriable = err.code === 'network' || err.code === 'timeout' || err.code === 'rate_limit' || err.code === 'server';
         if (!retriable || attempt >= this.o.retries) throw err;
         attempt++;
-        await this.o.sleep(err.code === 'rate_limit' ? 3000 * attempt : 1000 * attempt);
+        await this.abortable(this.o.sleep(err.code === 'rate_limit' ? 3000 * attempt : 1000 * attempt), signal);
       }
     }
   }
@@ -143,25 +157,31 @@ export class ValhallaClient implements Router {
       ctrl.abort();
     }, this.o.timeoutMs);
     let res: Response;
+    let json: any = null;
     try {
+      if (signal?.aborted) throw routingError('aborted');
       res = await this.o.fetchImpl(this.o.baseUrl + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
+      // Le délai couvre aussi la réception du corps, pas seulement les en-têtes.
+      try {
+        json = await res.json();
+      } catch (e) {
+        if (ctrl.signal.aborted) throw e;
+        if (res.ok) throw routingError('server', 'Réponse non JSON');
+      }
+      if (ctrl.signal.aborted) throw routingError(timedOut ? 'timeout' : 'aborted');
     } catch (e) {
       if (signal?.aborted) throw routingError('aborted');
-      throw routingError(timedOut ? 'timeout' : 'network', String(e));
+      if (timedOut) throw routingError('timeout');
+      if (e instanceof RoutingError) throw e;
+      throw routingError('network', String(e));
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
-    }
-    let json: any = null;
-    try {
-      json = await res.json();
-    } catch {
-      /* corps non JSON */
     }
     if (res.ok) return json;
     if (res.status === 429) throw routingError('rate_limit');

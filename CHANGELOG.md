@@ -2,6 +2,23 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.2] — 2026-12-26
+
+### Ajouté
+- Nouvelle icône route sinueuse en graphite et orange, favicon vectoriel, PNG 180/192/512 et métadonnées d’écran d’accueil iOS/Android. Test des chemins et dimensions.
+
+### Corrigé
+- Boucles à durée cible : classement et affinage utilisent la durée réelle du moteur, et non la distance théorique du profil.
+- Annulation des calculs et des contrôles de revêtement obsolètes lors d'un changement de critères ou de sortie ; aucun résultat ancien ne doit écraser le nouveau.
+- Une adresse modifiée invalide l'ancienne sélection et les suggestions périmées.
+- La réception du corps de réponse et les attentes de nouvelle tentative respectent l'annulation ; le calcul s'arrête sur panne globale après les tentatives du client, en affichant la meilleure variante disponible.
+- Géocodage borné à 8 s par appel et file d'attente Nominatim strictement séquentielle.
+- Dépendances de typage Node explicites pour le build neuf et GitHub Actions.
+
+### Tests
+- Sept tests unitaires supplémentaires et deux scénarios de navigateur sur trois formats d'écran.
+- Banc optionnel sur une durée de 120 min à Strasbourg.
+
 ## [1.0.1] — 2026-12-26
 
 ### Ajouté

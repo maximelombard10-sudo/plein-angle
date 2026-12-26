@@ -26,10 +26,12 @@ export interface SearchOptions { near?: LatLng; signal?: AbortSignal; explicit?:
 
 const PRIMARY_COOLDOWN_MS = 5 * 60_000;
 const FALLBACK_MIN_INTERVAL_MS = 1100;
+const REQUEST_TIMEOUT_MS = 8000;
 
 export class Geocoder {
   private primaryDownUntil = 0;
-  private lastFallbackAt = 0;
+  private lastFallbackAt = -Infinity;
+  private fallbackQueue: Promise<unknown> = Promise.resolve();
   private baseUrl: string;
   private fallbackUrl: string;
 
@@ -90,18 +92,24 @@ export class Geocoder {
   }
 
   private async fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
-    let res: Response;
+    if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError');
+    const ctrl = new AbortController();
+    const abort = () => ctrl.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, REQUEST_TIMEOUT_MS);
     try {
-      res = await this.fetchImpl(url, { signal });
+      const res = await this.fetchImpl(url, { signal: ctrl.signal });
+      if (!res.ok) throw new GeocodeError(`Recherche d’adresse indisponible (HTTP ${res.status}).`);
+      const json = await res.json();
+      if (ctrl.signal.aborted) throw new DOMException('Recherche annulée', 'AbortError');
+      return json;
     } catch (e) {
-      if ((e as Error).name === 'AbortError') throw e;
-      throw new GeocodeError('Recherche d’adresse indisponible (réseau).');
-    }
-    if (!res.ok) throw new GeocodeError(`Recherche d’adresse indisponible (HTTP ${res.status}).`);
-    try {
-      return await res.json();
-    } catch {
-      throw new GeocodeError('Recherche d’adresse indisponible (réponse invalide).');
+      if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError');
+      if (e instanceof GeocodeError) throw e;
+      throw new GeocodeError(ctrl.signal.aborted ? 'Recherche d’adresse indisponible (délai dépassé).' : 'Recherche d’adresse indisponible (réseau).');
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
     }
   }
 
@@ -119,10 +127,18 @@ export class Geocoder {
   }
 
   private async nominatim(path: string, signal?: AbortSignal): Promise<Place[]> {
-    const wait = this.lastFallbackAt + FALLBACK_MIN_INTERVAL_MS - this.now();
-    if (wait > 0) await this.sleep(wait);
-    this.lastFallbackAt = this.now();
-    const json = await this.fetchJson(this.fallbackUrl + path, signal);
+    const run = async () => {
+      if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError');
+      const wait = this.lastFallbackAt + FALLBACK_MIN_INTERVAL_MS - this.now();
+      if (wait > 0) await this.sleep(wait);
+      if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError');
+      this.lastFallbackAt = this.now();
+      return this.fetchJson(this.fallbackUrl + path, signal);
+    };
+    // Plusieurs recherches et clics simultanés ne doivent jamais contourner le quota.
+    const queued = this.fallbackQueue.then(run, run);
+    this.fallbackQueue = queued.catch(() => undefined);
+    const json = await queued;
     const items = Array.isArray(json) ? json : json && typeof json === 'object' && !('error' in json) ? [json] : [];
     return items.flatMap((it: any) => {
       const lat = Number(it?.lat), lon = Number(it?.lon);

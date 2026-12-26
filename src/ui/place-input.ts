@@ -29,6 +29,7 @@ export class PlaceInput {
   private active = -1;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ctrl: AbortController | null = null;
+  private selected = false;
 
   constructor(private o: PlaceInputOptions) {
     const id = `place-${++seq}`;
@@ -54,15 +55,26 @@ export class PlaceInput {
     this.input.addEventListener('blur', () => setTimeout(() => this.close(), 150));
   }
 
-  set value(v: string) { this.input.value = v; }
+  set value(v: string) { this.resetSearch(); this.input.value = v; this.selected = !!v; }
   get value() { return this.input.value; }
   focus() { this.input.focus(); }
 
-  private onInput() {
+  private resetSearch() {
     if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.ctrl?.abort();
+    this.ctrl = null;
+    this.results = [];
+    this.active = -1;
+    this.close();
+  }
+
+  private onInput() {
+    this.resetSearch();
+    if (this.selected) { this.selected = false; this.o.onClear?.(); }
     const q = this.input.value.trim();
     if (q.length < 3) { this.close(); this.status.textContent = ''; return; }
-    this.timer = setTimeout(() => this.search(q, false), 350);
+    this.timer = setTimeout(() => { this.timer = null; if (this.el.isConnected) void this.search(q, false); }, 350);
   }
 
   private async search(q: string, explicit: boolean) {
@@ -72,12 +84,12 @@ export class PlaceInput {
     this.status.textContent = 'Recherche…';
     try {
       const r = await this.o.geocoder.search(q, { near: this.o.near(), signal: ctrl.signal, explicit });
-      if (ctrl.signal.aborted) return;
+      if (ctrl.signal.aborted || this.ctrl !== ctrl || !this.el.isConnected || this.input.value.trim() !== q) return;
       this.results = r;
       this.status.textContent = r.length ? `${r.length} résultat(s)` : 'Aucun lieu trouvé.';
       this.render();
     } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
+      if (ctrl.signal.aborted || this.ctrl !== ctrl || !this.el.isConnected || (e as Error).name === 'AbortError') return;
       this.status.textContent = (e as Error).message;
       this.results = [];
       this.close();
@@ -128,6 +140,8 @@ export class PlaceInput {
   private pick(i: number) {
     const p = this.results[i];
     if (!p) return;
+    this.resetSearch();
+    this.selected = true;
     this.input.value = p.label;
     this.status.textContent = p.detail;
     this.close();
