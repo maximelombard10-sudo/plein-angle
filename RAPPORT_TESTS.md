@@ -1,4 +1,6 @@
-# Rapport de tests — Plein Angle 1.0.0 (2026-12-08)
+# Rapport de tests — Plein Angle 1.0.1 (2026-12-26)
+
+Version publique : **https://maximelombard10-sudo.github.io/plein-angle/** (GitHub Pages, déployée automatiquement à chaque modification de `main`).
 
 Environnement : Linux, Node.js 22, Chromium (Playwright 1.63), moteur Valhalla FOSSGIS réel pour les bancs d'essai.
 
@@ -7,15 +9,17 @@ Environnement : Linux, Node.js 22, Chromium (Playwright 1.63), moteur Valhalla F
 | Suite | Commande | Résultat |
 |---|---|---|
 | Typage strict | `npm run typecheck` | ✅ 0 erreur |
-| Unitaires (8 fichiers) | `npm test` | ✅ **84/84** |
+| Unitaires (9 fichiers) | `npm test` | ✅ **90/90** |
 | Construction | `npm run build` | ✅ |
-| Bout en bout, services simulés, 3 formats (ordinateur 1366×860, tablette iPad Mini, smartphone Pixel 7) | `npm run test:e2e` | ✅ **25 réussis**, 5 ignorés volontairement (2 tests clavier hors tactile, 3 tests réseau réel désactivés par défaut) |
+| Bout en bout, services simulés, 3 formats (ordinateur 1366×860, tablette iPad Mini, smartphone Pixel 7) | `npm run test:e2e` | ✅ **28 réussis**, 5 ignorés volontairement (2 tests clavier hors tactile, 3 tests réseau réel désactivés par défaut) |
 | Bout en bout sur services réels (Valhalla, Photon, OpenFreeMap) | `RESEAU_REEL=1 npx playwright test reel --project=ordinateur` | ✅ 1/1 (18,6 s) |
 | Banc d'essai qualité d'itinéraire (moteur réel) | `npm run bench` | ✅ 11/11, tableau ci-dessous |
 | Dépendances | `npm audit` | ✅ 0 vulnérabilité |
 | Extraction neuve de l'archive | voir §5 | ✅ |
+| **Site public**, services réels, 3 formats d'écran | `BASE_URL=https://maximelombard10-sudo.github.io/plein-angle/ RESEAU_REEL=1 npx playwright test reel` | ✅ **3/3** (2026-12-26) ; Photon injoignable ce jour-là depuis l'environnement de test → recherche faite par le secours Nominatim |
+| Contrôles GitHub Actions (typage, unitaires, build, e2e) | workflow `ci.yml` | ✅ |
 
-Répartition unitaires : géométrie 15, planificateur 17, client Valhalla 7, schéma/JSON Schema 12, stockage/import/export 11, synchronisation 11, adaptateur OneDrive 5, sécurité 6.
+Répartition unitaires : géocodage avec secours 6, géométrie 15, planificateur 17, client Valhalla 7, schéma/JSON Schema 12, stockage/import/export 11, synchronisation 11, adaptateur OneDrive 5, sécurité 6.
 
 ## 2. Banc d'essai sur moteur réel (`tests/bench/resultats.md`)
 
@@ -41,7 +45,7 @@ Lecture :
 
 | Critère | Statut | Preuve |
 |---|---|---|
-| Accès public | ✅ en local / ❌ pas encore d'URL publique | e2e « accès public » ; déploiement GitHub Pages prêt mais non exécuté (§6) |
+| Accès public | ✅ | URL publique ci-dessus, testée sans compte sur services réels |
 | Profils routiers | ✅ | e2e « profils » (paramètres `use_highways` 0 / 0,4 / 1) + banc |
 | Boucles | ✅ avec limites signalées | banc §2, e2e réel |
 | Itinéraires | ✅ | banc §2, e2e réel, unitaires planificateur |
@@ -69,6 +73,9 @@ Lecture :
 | BUG-10 | Mineure | Statistiques d'une boucle | Statistiques calculées | Échec `edge_walk` sur boucle | `walk_or_snap` |
 | BUG-11 | Majeure (UX) | Calcul sur smartphone | Résultat visible | Résultat hors écran, panneau replié tronqué | État « mi-hauteur », défilement vers le résultat, ligne de résumé |
 
+| BUG-13 | Majeure | Photon refuse la connexion (constaté le 2026-12-26) | Recherche d'adresse possible | « Recherche d'adresse indisponible », aucun moyen de saisir un départ autrement que par la carte | Secours Nominatim sur Entrée (politique OSMF respectée) ; tests unitaires + e2e « Photon en panne » |
+| BUG-14 | Mineure (outillage) | `BASE_URL=… npx playwright test reel` | Test du site déployé | Variable ignorée : test lancé contre localhost | `playwright.config.ts` lit `BASE_URL` et ne démarre pas de serveur local |
+
 Aucune anomalie connue ouverte.
 
 ## 5. Extraction neuve
@@ -88,7 +95,7 @@ Contrôle de secrets de l'archive (clés privées, `client_secret`, jetons JWT, 
 
 ## 6. Risques, limites et points restant à vérifier
 
-1. **Pas d'URL publique** : aucun hébergement n'était connecté à l'environnement de développement. Prérequis : un dépôt GitHub (workflow fourni) ou tout hébergeur statique.
+1. **Dépendance à des services gratuits** : si Photon est indisponible, les suggestions pendant la frappe disparaissent (recherche sur Entrée seulement) ; vérification sur un vrai iPhone/Safari non faite par l'outillage (émulation Chromium).
 2. **OneDrive réel non testé** : nécessite l'enregistrement d'une application Microsoft (gratuit, ≈ 10 min, voir docs/ONEDRIVE.md) puis le scénario manuel décrit.
 3. **Services gratuits tiers** (Valhalla FOSSGIS 1 req/s, Photon) : aucune garantie de disponibilité ; une audience importante impose l'auto-hébergement (docs/DEPLOIEMENT.md).
 4. Boucles en zone peu maillée (vallées, presqu'îles) : portions répétées possibles, toujours signalées.
