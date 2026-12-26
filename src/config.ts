@@ -6,6 +6,8 @@
 export interface AppConfig {
   routingUrl: string;
   geocoderUrl: string;
+  /** secours si geocoderUrl est indisponible (Nominatim : recherche explicite uniquement) ; vide = aucun */
+  geocoderFallbackUrl: string;
   mapStyleUrl: string;
   defaultCenter: { lat: number; lon: number; zoom: number };
   onedrive: { clientId: string; authority: string };
@@ -14,6 +16,7 @@ export interface AppConfig {
 export const DEFAULT_CONFIG: AppConfig = {
   routingUrl: 'https://valhalla1.openstreetmap.de',
   geocoderUrl: 'https://photon.komoot.io',
+  geocoderFallbackUrl: 'https://nominatim.openstreetmap.org',
   mapStyleUrl: 'https://tiles.openfreemap.org/styles/dark',
   defaultCenter: { lat: 46.6, lon: 2.5, zoom: 5.2 },
   onedrive: { clientId: '', authority: 'https://login.microsoftonline.com/common' },
@@ -35,6 +38,7 @@ export function parseConfig(raw: unknown): AppConfig {
   const r = raw as Record<string, any>;
   if (httpsUrl(r.routingUrl)) c.routingUrl = r.routingUrl;
   if (httpsUrl(r.geocoderUrl)) c.geocoderUrl = r.geocoderUrl;
+  if (r.geocoderFallbackUrl === '' || httpsUrl(r.geocoderFallbackUrl)) c.geocoderFallbackUrl = r.geocoderFallbackUrl;
   if (httpsUrl(r.mapStyleUrl)) c.mapStyleUrl = r.mapStyleUrl;
   const d = r.defaultCenter;
   if (d && [d.lat, d.lon, d.zoom].every((x) => typeof x === 'number' && Number.isFinite(x))) c.defaultCenter = { lat: d.lat, lon: d.lon, zoom: d.zoom };

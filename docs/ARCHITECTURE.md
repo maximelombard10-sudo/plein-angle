@@ -6,7 +6,7 @@ Application **100 % statique** (HTML/JS/CSS) exécutée dans le navigateur. Aucu
 
 ```
 Navigateur ──► Valhalla FOSSGIS (routage moto)
-          ├──► Photon (recherche d'adresses)
+          ├──► Photon (recherche d'adresses) ──secours──► Nominatim
           ├──► OpenFreeMap (tuiles et style de carte)
           └──► (facultatif) Microsoft identity + Graph (OneDrive, dossier d'application)
 Stockage : localStorage du navigateur (base JSON) ; OneDrive si l'utilisateur l'active
@@ -21,6 +21,7 @@ Stockage : localStorage du navigateur (base JSON) ; OneDrive si l'utilisateur l'
 | Carte | MapLibre GL JS 6 (BSD) + OpenFreeMap (style « dark ») | open source, sans clé ; CARTO exige désormais une clé |
 | Routage | Valhalla, profil `motorcycle` | seul moteur public gratuit avec un profil moto natif |
 | Géocodage | Photon (komoot) | autocomplétion autorisée, sans clé |
+| Géocodage de secours | Nominatim (OSMF) | utilisé si Photon échoue : recherche explicite uniquement (touche Entrée) et 1 req/s, conformément à sa [politique](https://operations.osmfoundation.org/policies/nominatim/) ; Photon est réessayé après 5 min |
 | Authentification | MSAL.js 5 (code + PKCE), chargé à la demande | bibliothèque officielle Microsoft, aucun secret client |
 | Interface | DOM natif, sans framework | légèreté, pérennité, aucune dépendance d'interface |
 | Tests | Vitest, Playwright, Ajv | unitaires, bout en bout multi-écrans, validation du schéma formel |
@@ -33,7 +34,7 @@ Stockage : localStorage du navigateur (base JSON) ; OneDrive si l'utilisateur l'
 | `core/profiles.ts` | définition des 3 profils | — |
 | `core/planner.ts` | itinéraires, boucles, score, avertissements | geo, profiles, interface `Router` |
 | `services/valhalla.ts` | client HTTP : file 1 req/s, délais, reprises, erreurs typées | geo |
-| `services/geocode.ts` | client Photon | — |
+| `services/geocode.ts` | client Photon + secours Nominatim | `tests/unit/geocode.test.ts` |
 | `data/schema.ts` | types, validation stricte, migrations | profiles |
 | `data/store.ts` | persistance locale, sauvegardes, révisions | schema |
 | `data/io.ts` | export/import JSON, fusion, GPX | schema |
@@ -52,6 +53,7 @@ Les modules `core`, `data` et `sync/engine` sont purs (aucun accès au DOM) : il
 {
   "routingUrl": "https://valhalla1.openstreetmap.de",
   "geocoderUrl": "https://photon.komoot.io",
+  "geocoderFallbackUrl": "https://nominatim.openstreetmap.org",
   "mapStyleUrl": "https://tiles.openfreemap.org/styles/dark",
   "defaultCenter": { "lat": 46.6, "lon": 2.5, "zoom": 5.2 },
   "onedrive": { "clientId": "", "authority": "https://login.microsoftonline.com/common" }

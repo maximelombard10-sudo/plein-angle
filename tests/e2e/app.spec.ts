@@ -168,4 +168,26 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     await expect(page.locator('#mode-itineraire')).toBeChecked();
     await expect(page.getByRole('combobox', { name: 'Arrivée' })).toBeVisible();
   });
+
+  test('recherche d’adresse : Photon en panne → secours Nominatim sur Entrée', async ({ page }) => {
+    await mockServices(page);
+    const nominatim: string[] = [];
+    await page.route('https://photon.komoot.io/**', (r) => r.abort('connectionreset'));
+    await page.route('https://nominatim.openstreetmap.org/**', (r) => {
+      nominatim.push(r.request().url());
+      return r.fulfill({ contentType: 'application/json', body: JSON.stringify([{ lat: '45.8992', lon: '6.1294', name: 'Annecy', address: { city: 'Annecy', postcode: '74000', country: 'France' } }]) });
+    });
+    await page.goto('/');
+    const dep = page.getByRole('combobox', { name: 'Départ', exact: true });
+    await dep.fill('Annecy');
+    await expect(page.getByText('Suggestions indisponibles : appuyez sur Entrée pour rechercher.')).toBeVisible();
+    expect(nominatim, 'pas d’autocomplétion sur Nominatim').toEqual([]);
+    await dep.press('Enter');
+    await page.locator('.suggestions:not([hidden]) li[role=option]').first().waitFor();
+    expect(nominatim).toHaveLength(1);
+    await dep.press('ArrowDown');
+    await dep.press('Enter');
+    await expect(dep).toHaveValue('Annecy');
+    await expect(page.locator('.field-hint', { hasText: '74000, France' })).toBeVisible();
+  });
 });

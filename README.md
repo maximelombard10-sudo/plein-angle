@@ -57,6 +57,7 @@ Résultats détaillés et anomalies corrigées : [RAPPORT_TESTS.md](RAPPORT_TEST
 |---|---|---|
 | [Valhalla — FOSSGIS](https://valhalla1.openstreetmap.de) | calcul d'itinéraires (profil moto) | 1 requête/s max, sans garantie de disponibilité ([conditions FOSSGIS](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen)) |
 | [Photon — komoot](https://photon.komoot.io) | recherche d'adresses | usage raisonnable, limitable sans préavis ([wiki](https://github.com/komoot/photon/wiki)) |
+| [Nominatim — OSMF](https://nominatim.openstreetmap.org) | secours si Photon est indisponible (recherche sur Entrée) | 1 req/s, pas d'autocomplétion ([politique](https://operations.osmfoundation.org/policies/nominatim/)) |
 | [OpenFreeMap](https://openfreemap.org) | fond de carte vectoriel sombre | gratuit, sans limite ni clé annoncées |
 | Microsoft Graph (facultatif) | synchronisation OneDrive | gratuit, compte Microsoft de l'utilisateur |
 
@@ -76,7 +77,7 @@ Coûts, quotas et alternatives auto-hébergées : [docs/DEPLOIEMENT.md](docs/DEP
 
 ```
 src/core/        algorithmes purs (géométrie, sinuosité, répétitions, planificateur, profils)
-src/services/    clients Valhalla et Photon
+src/services/    clients Valhalla, Photon et Nominatim (secours)
 src/data/        schéma, validation, migrations, stockage local, import/export, GPX
 src/sync/        moteur de synchronisation, OneDrive (Graph + MSAL), orchestration
 src/ui/          carte, composants d'interface

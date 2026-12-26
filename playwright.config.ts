@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// BASE_URL=https://… : teste un site déjà déployé (aucun serveur local lancé).
+const BASE_URL = process.env.BASE_URL;
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
@@ -7,8 +10,8 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   reporter: [['list'], ['json', { outputFile: 'test-results/e2e.json' }]],
-  use: { baseURL: 'http://localhost:4173', trace: 'off', locale: 'fr-FR' },
-  webServer: {
+  use: { baseURL: BASE_URL ?? 'http://localhost:4173', trace: 'off', locale: 'fr-FR' },
+  webServer: BASE_URL ? undefined : {
     command: 'npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: true,

@@ -2,6 +2,16 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.1] — 2026-12-26
+
+### Ajouté
+- Recherche d'adresse de secours (Nominatim) quand Photon est indisponible : déclenchée par la touche Entrée, 1 requête/s, sans autocomplétion (politique d'usage OSMF). Photon est réessayé après 5 minutes.
+- Tests : 6 tests unitaires du géocodage, 1 test de bout en bout « Photon en panne » (×3 formats d'écran).
+
+### Corrigé
+- `BASE_URL` est désormais pris en compte par la configuration Playwright (test d'un site déployé), comme annoncé dans la documentation.
+- Le test sur réseau réel bascule sur le secours si Photon ne répond pas.
+
 ## [1.0.0] — 2026-12-08
 
 ### Ajouté

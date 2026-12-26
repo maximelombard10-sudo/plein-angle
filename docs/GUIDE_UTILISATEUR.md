@@ -52,5 +52,6 @@ Navigation complète au clavier (Tab, flèches dans les choix, Entrée sur les p
 
 ## Bon à savoir
 
+- Si le message « Suggestions indisponibles : appuyez sur Entrée pour rechercher » apparaît, tapez le lieu puis **Entrée** (touche « Rechercher » du clavier sur iPhone) : un service de secours prend le relais.
 - Le calcul utilise des services publics gratuits (OpenStreetMap) : en cas d'indisponibilité, un message l'indique et le bouton « Réessayer » relance le calcul.
 - Les itinéraires sont **indicatifs** : respectez la signalisation et le code de la route.

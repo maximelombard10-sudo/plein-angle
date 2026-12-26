@@ -56,7 +56,8 @@ Les données restent dans le navigateur de chaque utilisateur (clé `plein-angle
 |---|---|---|---|---|
 | Hébergement GitHub Pages | 0 € | 100 Go de bande passante/mois (indicatif) | faible | Netlify, Cloudflare Pages |
 | Valhalla FOSSGIS | 0 € | **1 requête/s**, sans garantie de disponibilité, service bénévole ; les conditions recommandent de ne pas coder l'URL en dur | **moyen** : une forte audience dépasserait la tolérance du service | auto-héberger Valhalla (Docker `ghcr.io/valhalla/valhalla`, extrait OSM Geofabrik), puis changer `routingUrl` |
-| Photon komoot | 0 € | usage raisonnable, limitation ou blocage possible | moyen | auto-héberger Photon ; ou Nominatim (1 req/s, pas d'autocomplétion) |
+| Photon komoot | 0 € | usage raisonnable, limitation ou blocage possible | moyen — **atténué** : bascule automatique sur Nominatim (recherche sur Entrée) | auto-héberger Photon |
+| Nominatim OSMF (secours) | 0 € | 1 req/s, autocomplétion interdite ([politique](https://operations.osmfoundation.org/policies/nominatim/)) | faible (usage de secours seulement) | `geocoderFallbackUrl: ""` pour le désactiver |
 | OpenFreeMap | 0 € | pas de limite annoncée, sans garantie | faible | auto-héberger (projet libre) ou autre style MapLibre |
 | Microsoft Graph / Entra | 0 € | limites de débit Graph standard | faible | — |
 

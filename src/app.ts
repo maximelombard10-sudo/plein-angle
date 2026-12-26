@@ -64,7 +64,7 @@ export class App {
 
   constructor(private cfg: AppConfig, private store: Store, private persistent: boolean) {
     this.router = new ValhallaClient({ baseUrl: cfg.routingUrl });
-    this.geocoder = new Geocoder(cfg.geocoderUrl);
+    this.geocoder = new Geocoder(cfg.geocoderUrl, cfg.geocoderFallbackUrl);
     const s = store.settings;
     this.draft = this.emptyDraft(s.defaultMode, s.defaultProfile);
   }
