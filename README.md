@@ -2,7 +2,7 @@
 
 Application web de planification de sorties moto : boucles et itinéraires optimisés pour le plaisir de conduite, utilisable **sans compte, sans clé API, sans installation**.
 
-Version **1.0.2** — 26 décembre 2026.
+Version **1.0.3** — 26 décembre 2026.
 
 ## Fonctionnalités
 
@@ -47,7 +47,7 @@ Le dossier `dist/` (également fourni dans l'archive) peut être déposé tel qu
 ```bash
 npm run typecheck   # TypeScript strict
 npm test            # 97 tests unitaires (Vitest)
-npm run test:e2e    # 13 scénarios × 3 formats d'écran (selon appareil) (Playwright, services simulés)
+npm run test:e2e    # 15 scénarios × 3 formats d'écran (selon appareil) (Playwright, services simulés)
 npm run check       # tout ce qui précède
 npm run bench       # banc d'essai sur le moteur RÉEL (réseau requis, ~2 min)
 RESEAU_REEL=1 npx playwright test reel --project=ordinateur   # parcours complet sur les services réels

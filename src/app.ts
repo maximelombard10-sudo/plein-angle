@@ -120,6 +120,7 @@ export class App {
       $(`#view-${v}`).hidden = v !== view;
       document.querySelector(`[data-view="${v}"]`)?.setAttribute('aria-current', v === view ? 'page' : 'false');
     }
+    $('#plan-footer').hidden = view !== 'plan';
     if (view === 'data') this.renderData();
     if (this.isMobile()) this.setSheet('open');
     $(`#view-${view}`).querySelector<HTMLElement>('h2')?.focus();
@@ -129,7 +130,7 @@ export class App {
     return window.matchMedia('(max-width: 760px)').matches;
   }
 
-  /** Panneau mobile : 'open' (74 %), 'mid' (50 %, carte visible), 'closed' (résumé seul). */
+  /** Panneau mobile : ouvert pour la saisie, mi-hauteur pour les résultats, réduit pour la carte. */
   private setSheet(state: 'open' | 'mid' | 'closed') {
     const b = document.body.classList;
     b.toggle('sheet-open', state === 'open');
@@ -224,7 +225,8 @@ export class App {
     const progress = h('div', { id: 'progress', class: 'progress', hidden: true, role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0, 'aria-label': 'Avancement du calcul' }, h('div', { class: 'progress-bar' }), h('span', { class: 'progress-text' }));
 
     root.append(
-      h('h2', { tabindex: -1, class: 'panel-title' }, d.id ? `Sortie : ${d.name}` : 'Nouvelle sortie'),
+      h('div', { class: 'plan-heading' }, h('span', { class: 'eyebrow' }, 'PLANIFICATEUR MOTO'),
+        h('h2', { tabindex: -1, class: 'panel-title' }, d.id ? `Sortie : ${d.name}` : 'Nouvelle sortie')),
       modeGroup,
       this.startInput.el,
       endBlock,
@@ -232,10 +234,12 @@ export class App {
       targetBox,
       headingField,
       prof,
-      h('div', { class: 'actions' }, go, cancel),
-      progress,
       h('section', { id: 'result', class: 'result', 'aria-live': 'polite' }),
     );
+    const footer = $('#plan-footer');
+    clear(footer);
+    footer.hidden = this.view !== 'plan';
+    footer.append(progress, h('div', { class: 'actions' }, go, cancel));
     this.renderVias();
     this.renderResult(null);
   }
@@ -367,7 +371,7 @@ export class App {
     if (which === 'start') { this.draft.vias = this.draft.vias.filter((v) => !v.generated); this.draft.locked = this.draft.vias.length > 0; }
     this.renderVias();
     this.afterPointsChanged();
-    if (!this.draft.route) this.map.fit(this.sequence(), this.panelWidth());
+    if (!this.draft.route) this.map.fit(this.sequence());
   }
 
   private afterPointsChanged() {
@@ -409,10 +413,6 @@ export class App {
     d.vias.forEach((v, i) => pts.push({ ...v, kind: 'etape', index: i + 1 }));
     if (d.mode === 'itineraire' && !d.returnToStart && d.end) pts.push({ ...d.end, kind: 'arrivee' });
     this.map.setPoints(pts);
-  }
-
-  private panelWidth() {
-    return window.matchMedia('(max-width: 760px)').matches ? 0 : ($('#panel').getBoundingClientRect().width || 0);
   }
 
   /* ---------------------------- Interactions carte ---------------------------- */
@@ -496,13 +496,35 @@ export class App {
   }
 
   private locate() {
-    if (!('geolocation' in navigator)) { toast('Géolocalisation non disponible sur cet appareil.', 'warn'); return; }
+    if (!('geolocation' in navigator) || !window.isSecureContext) {
+      toast('Position indisponible ici (le site doit être ouvert en https). Saisissez une adresse.', 'warn');
+      return;
+    }
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     this.startInput.setHint('Localisation en cours…');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { this.setPoint('start', { lat: pos.coords.latitude, lon: pos.coords.longitude }, ''); this.startInput.setHint(`Position à ±${Math.round(pos.coords.accuracy)} m`); },
-      (err) => { this.startInput.setHint(''); toast(err.code === err.PERMISSION_DENIED ? 'Accès à la position refusé : autorisez-le dans le navigateur ou saisissez une adresse.' : 'Position indisponible. Saisissez une adresse.', 'warn'); },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 },
-    );
+    const ok = (pos: GeolocationPosition) => {
+      this.setPoint('start', { lat: pos.coords.latitude, lon: pos.coords.longitude }, '');
+      this.startInput.setHint(`Position à ±${Math.round(pos.coords.accuracy)} m`);
+    };
+    const fail = (err: GeolocationPositionError) => {
+      this.startInput.setHint('');
+      if (err.code === err.PERMISSION_DENIED) {
+        const how = ios
+          ? 'Sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation (activé) › Sites Safari › « Lorsque l’app est active », puis rechargez la page.'
+          : 'Autorisez la position pour ce site dans les réglages du navigateur, puis réessayez.';
+        this.startInput.setHint(`Accès à la position refusé. ${how}`);
+        toast('Accès à la position refusé : voir l’aide sous le champ Départ.', 'warn');
+      } else {
+        this.startInput.setHint('Position introuvable (signal GPS faible ?). Réessayez à l’extérieur ou saisissez une adresse.');
+        toast('Position indisponible. Saisissez une adresse.', 'warn');
+      }
+    };
+    // 1er essai précis ; en cas d'échec hors refus (délai, signal), 2e essai en précision normale (Wi-Fi / antennes).
+    navigator.geolocation.getCurrentPosition(ok, (err) => {
+      if (err.code === err.PERMISSION_DENIED) return fail(err);
+      this.startInput.setHint('Localisation en cours (précision réduite)…');
+      navigator.geolocation.getCurrentPosition(ok, fail, { enableHighAccuracy: false, timeout: 20000, maximumAge: 300000 });
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   }
 
   /* -------------------------------- Calcul -------------------------------- */
@@ -596,7 +618,7 @@ export class App {
     if (this.isMobile()) this.setSheet('mid');
     document.getElementById('result')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     const displayedRoute = d.route;
-    setTimeout(() => { if (this.draft.route === displayedRoute) this.map.fit(simplified, this.panelWidth()); }, this.isMobile() ? 280 : 0);
+    setTimeout(() => { if (this.draft.route === displayedRoute) this.map.fit(simplified); }, this.isMobile() ? 280 : 0);
     announce(`Parcours calculé : ${formatKm(b.route.lengthKm)}, ${formatDuration(b.route.timeS)}.${r.warnings.length ? ` ${r.warnings.length} avertissement(s).` : ''}`);
   }
 
@@ -748,7 +770,7 @@ export class App {
     this.map.setRoute(pts, []);
     this.renderResult(null);
     this.show('plan');
-    this.map.fit(pts.length ? pts : o.waypoints, this.panelWidth());
+    this.map.fit(pts.length ? pts : o.waypoints);
   }
 
   newOuting() {

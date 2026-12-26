@@ -138,7 +138,7 @@ export class MapView {
     }
   }
 
-  fit(points: LatLng[], panelOffset = 0) {
+  fit(points: LatLng[]) {
     if (!this.map || !points.length) return;
     if (points.length === 1) {
       this.map.easeTo({ center: [points[0].lon, points[0].lat], zoom: Math.max(this.map.getZoom(), 11) });
@@ -146,8 +146,13 @@ export class MapView {
     }
     const [a, b, c, d] = bbox(points);
     const mobile = window.matchMedia('(max-width: 760px)').matches;
+    // La carte occupe déjà l'espace restant à droite sur ordinateur. Sur mobile
+    // mesurer le panneau réel (ouvert, mi-hauteur ou réduit), pas un offset fixe.
+    const height = this.map.getContainer().clientHeight;
+    const sheet = document.getElementById('panel')?.getBoundingClientRect().height ?? 0;
+    const bottom = Math.min(sheet + 16, Math.max(16, height - 90));
     this.map.fitBounds([[a, b], [c, d]], {
-      padding: mobile ? { top: 40, bottom: Math.round(window.innerHeight * 0.5) + 10, left: 30, right: 30 } : { top: 60, bottom: 60, left: 60 + panelOffset, right: 60 },
+      padding: mobile ? { top: 24, bottom, left: 24, right: 24 } : { top: 52, bottom: 52, left: 52, right: 52 },
       duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600,
       maxZoom: 14,
     });

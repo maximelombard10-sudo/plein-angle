@@ -2,9 +2,10 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
-## [1.0.2] — 2026-12-26
+## [1.0.3] — 2026-12-26
 
 ### Ajouté
+- Interface responsive graphite, orange et signalétique de tableau de bord : navigation, profils, résultats et carte plus lisibles ; bouton de calcul toujours visible dans le panneau.
 - Nouvelle icône route sinueuse en graphite et orange, favicon vectoriel, PNG 180/192/512 et métadonnées d’écran d’accueil iOS/Android. Test des chemins et dimensions.
 
 ### Corrigé
@@ -18,6 +19,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [Sem
 ### Tests
 - Sept tests unitaires supplémentaires et deux scénarios de navigateur sur trois formats d'écran.
 - Banc optionnel sur une durée de 120 min à Strasbourg.
+
+## [1.0.2] — 2026-12-26
+
+### Corrigé
+- « Ma position » : si la mesure précise échoue (délai, signal GPS faible à l'intérieur), nouvel essai automatique en précision normale.
+- Refus d'accès à la position : l'aide indique le réglage exact à modifier (sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation › Sites Safari).
+- Test de bout en bout « ma position » (autorisée / refusée) sur les 3 formats d'écran.
 
 ## [1.0.1] — 2026-12-26
 
