@@ -190,4 +190,19 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     await expect(dep).toHaveValue('Annecy');
     await expect(page.locator('.field-hint', { hasText: '74000, France' })).toBeVisible();
   });
+
+  test('ma position : autorisée → départ placé ; refusée → aide précise', async ({ page, context }) => {
+    await mockServices(page);
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ latitude: 45.8992, longitude: 6.1294, accuracy: 25 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Départ : utiliser ma position' }).click();
+    await expect(page.getByText('Position à ±25 m')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Départ', exact: true })).not.toHaveValue('');
+
+    await context.clearPermissions();
+    await page.reload();
+    await page.getByRole('button', { name: 'Départ : utiliser ma position' }).click();
+    await expect(page.locator('.field-hint', { hasText: 'Accès à la position refusé.' })).toBeVisible();
+  });
 });

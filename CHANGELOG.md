@@ -2,6 +2,13 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
+## [1.0.2] — 2026-12-26
+
+### Corrigé
+- « Ma position » : si la mesure précise échoue (délai, signal GPS faible à l'intérieur), nouvel essai automatique en précision normale.
+- Refus d'accès à la position : l'aide indique le réglage exact à modifier (sur iPhone : Réglages › Confidentialité et sécurité › Service de localisation › Sites Safari).
+- Test de bout en bout « ma position » (autorisée / refusée) sur les 3 formats d'écran.
+
 ## [1.0.1] — 2026-12-26
 
 ### Ajouté
