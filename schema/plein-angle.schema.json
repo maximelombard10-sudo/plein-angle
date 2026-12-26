@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://plein-angle.app/schema/plein-angle-db-v1.json",
+  "title": "Base de données Plein Angle",
+  "description": "Format v1 des sorties moto enregistrées, des paramètres et des suppressions (pierres tombales) utilisées par la synchronisation. Implémentation de référence : src/data/schema.ts.",
+  "type": "object",
+  "required": ["schema", "schemaVersion", "outings"],
+  "properties": {
+    "schema": { "const": "plein-angle/db" },
+    "schemaVersion": { "const": 1 },
+    "exportedAt": { "$ref": "#/$defs/date" },
+    "exportedBy": { "type": "string", "maxLength": 80 },
+    "settings": { "$ref": "#/$defs/settings" },
+    "outings": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/outing" } },
+    "tombstones": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+        "type": "object",
+        "required": ["id", "deletedAt"],
+        "additionalProperties": false,
+        "properties": { "id": { "$ref": "#/$defs/id" }, "deletedAt": { "$ref": "#/$defs/date" } }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$", "description": "Identifiant unique et stable (UUID v4 en pratique)." },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z$", "description": "Date ISO 8601 en UTC." },
+    "profile": { "enum": ["sinueux", "compromis", "rapide"] },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defaultProfile": { "$ref": "#/$defs/profile" },
+        "defaultMode": { "enum": ["boucle", "itineraire"] },
+        "updatedAt": { "$ref": "#/$defs/date" }
+      }
+    },
+    "waypoint": {
+      "type": "object",
+      "required": ["id", "role", "lat", "lon"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "role": { "enum": ["depart", "etape", "arrivee"] },
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 },
+        "label": { "type": "string", "maxLength": 200 },
+        "generated": { "type": "boolean", "description": "Point ajouté automatiquement (boucle, détour)." }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "maxLength": 40 },
+        "severity": { "enum": ["info", "warn"] },
+        "message": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "route": {
+      "type": "object",
+      "required": ["polyline6", "distanceKm", "durationMin", "computedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "polyline6": { "type": "string", "maxLength": 2000000, "pattern": "^[\\x3f-\\x7e]*$", "description": "Tracé encodé (algorithme « polyline », précision 1e-6), simplifié à 3 m." },
+        "distanceKm": { "type": "number", "minimum": 0 },
+        "durationMin": { "type": "number", "minimum": 0 },
+        "sinuosity": { "type": "number", "minimum": 0, "maximum": 100 },
+        "repeatedKm": { "type": "number", "minimum": 0 },
+        "warnings": { "type": "array", "maxItems": 30, "items": { "$ref": "#/$defs/warning" } },
+        "computedAt": { "$ref": "#/$defs/date" },
+        "engine": { "type": "string", "maxLength": 60 }
+      }
+    },
+    "outing": {
+      "type": "object",
+      "required": ["id", "name", "mode", "profile", "waypoints", "createdAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "mode": { "enum": ["boucle", "itineraire"] },
+        "profile": { "$ref": "#/$defs/profile" },
+        "target": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "object", "required": ["type", "value"], "additionalProperties": false, "properties": { "type": { "enum": ["distance", "duration"] }, "value": { "type": "number", "minimum": 1, "maximum": 2000 } } }
+          ]
+        },
+        "returnToStart": { "type": "boolean" },
+        "heading": { "oneOf": [{ "type": "null" }, { "type": "number", "minimum": 0, "maximum": 360 }] },
+        "waypoints": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/waypoint" } },
+        "route": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/route" }] },
+        "createdAt": { "$ref": "#/$defs/date" },
+        "updatedAt": { "$ref": "#/$defs/date" },
+        "revision": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

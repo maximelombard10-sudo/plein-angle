@@ -1,0 +1,10 @@
+{
+  "routingUrl": "https://valhalla1.openstreetmap.de",
+  "geocoderUrl": "https://photon.komoot.io",
+  "mapStyleUrl": "https://tiles.openfreemap.org/styles/dark",
+  "defaultCenter": { "lat": 46.6, "lon": 2.5, "zoom": 5.2 },
+  "onedrive": {
+    "clientId": "",
+    "authority": "https://login.microsoftonline.com/common"
+  }
+}

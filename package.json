@@ -1,0 +1,35 @@
+{
+  "name": "plein-angle",
+  "version": "1.0.0",
+  "description": "Plein Angle — itinéraires et boucles moto (application web)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test --trace off",
+    "bench": "RUN_BENCH=1 NODE_USE_ENV_PROXY=1 vitest run tests/bench/route-quality",
+    "seed": "RUN_SEED=1 NODE_USE_ENV_PROXY=1 vitest run tests/bench/seed",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:e2e",
+    "package": "bash scripts/package-zip.sh"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@azure/msal-browser": "5.31.1",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "maplibre-gl": "6.21.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "ajv": "8.20.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  }
+}

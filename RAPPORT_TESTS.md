@@ -1,0 +1,102 @@
+# Rapport de tests — Plein Angle 1.0.0 (2026-12-08)
+
+Environnement : Linux, Node.js 22, Chromium (Playwright 1.63), moteur Valhalla FOSSGIS réel pour les bancs d'essai.
+
+## 1. Tests exécutés
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Typage strict | `npm run typecheck` | ✅ 0 erreur |
+| Unitaires (8 fichiers) | `npm test` | ✅ **84/84** |
+| Construction | `npm run build` | ✅ |
+| Bout en bout, services simulés, 3 formats (ordinateur 1366×860, tablette iPad Mini, smartphone Pixel 7) | `npm run test:e2e` | ✅ **25 réussis**, 5 ignorés volontairement (2 tests clavier hors tactile, 3 tests réseau réel désactivés par défaut) |
+| Bout en bout sur services réels (Valhalla, Photon, OpenFreeMap) | `RESEAU_REEL=1 npx playwright test reel --project=ordinateur` | ✅ 1/1 (18,6 s) |
+| Banc d'essai qualité d'itinéraire (moteur réel) | `npm run bench` | ✅ 11/11, tableau ci-dessous |
+| Dépendances | `npm audit` | ✅ 0 vulnérabilité |
+| Extraction neuve de l'archive | voir §5 | ✅ |
+
+Répartition unitaires : géométrie 15, planificateur 17, client Valhalla 7, schéma/JSON Schema 12, stockage/import/export 11, synchronisation 11, adaptateur OneDrive 5, sécurité 6.
+
+## 2. Banc d'essai sur moteur réel (`tests/bench/resultats.md`)
+
+| Type | Lieu | Profil | Demandé | km | min | Sinuosité | Répété | Voie rapide km | Non revêtu km | Requêtes | s |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| boucle | Annecy | sinueux | 120 km | 131,1 | 192 | 89 | 0 % | 1,8 | 0 | 12 | 12,4 |
+| boucle | Annecy | compromis | 120 km | 127,8 | 179 | 81 | 0,41 % ⚠ | 5,5 | 0 | 12 | 12,9 |
+| boucle | Annecy | rapide | 120 km | 107,0 | 122 | 51 | 0 % | 41,1 | 0,01 | 12 | 12,9 |
+| boucle | Clermont-Fd | sinueux | 150 km | 150,8 | 231 | 64 | 0 % (240 m tronc commun au départ, signalé) | 0 | 0 | 12 | 13,0 |
+| boucle | Brest | sinueux | 80 km | 75,6 | 120 | 54 | 0 % | 0 | 0 | 12 | 12,8 |
+| boucle | Paris | compromis | 100 km | 105,4 | 142 | 24 | 0,32 % ⚠ | 77,9 | 0 | 12 | 13,1 |
+| boucle | Millau | sinueux | 60 km | 56,8 | 84 | 87 | 3,45 % ⚠ | 0 | 0 | 12 | 12,8 |
+| itinéraire | Annecy→Grenoble | sinueux | — | 115,3 | 167 | 73 | 0 | 0 | 0 | 5 | 5,5 |
+| itinéraire | Annecy→Grenoble | compromis | — | 109,7 | 119 | 52 | 0 | 51,8 | 0 | 4 | 4,1 |
+| itinéraire | Annecy→Grenoble | rapide | — | 107,4 | 84 | 12 | 0 | 100,6 | 0 | 1 | 1,0 |
+
+Lecture :
+- Écart à l'objectif : −6 % à +9 % (tolérance affichée ±15 % ; au-delà, avertissement).
+- Profils réellement distincts : A→B 167 / 119 / 84 min, sinuosité 73 / 52 / 12.
+- Portions répétées : nulles sur 4 boucles sur 7. Les autres sont **toujours signalées** (⚠) et surlignées en jaune ; Millau (vallée encaissée, peu de routes) reste à 3,45 %.
+
+## 3. Tableau de validation
+
+| Critère | Statut | Preuve |
+|---|---|---|
+| Accès public | ✅ en local / ❌ pas encore d'URL publique | e2e « accès public » ; déploiement GitHub Pages prêt mais non exécuté (§6) |
+| Profils routiers | ✅ | e2e « profils » (paramètres `use_highways` 0 / 0,4 / 1) + banc |
+| Boucles | ✅ avec limites signalées | banc §2, e2e réel |
+| Itinéraires | ✅ | banc §2, e2e réel, unitaires planificateur |
+| Interface | ✅ | e2e 3 formats, ergonomie (pas de défilement horizontal, cibles ≥ 44 px), clavier |
+| Données JSON | ✅ | unitaires schéma/migrations/stockage, e2e export/réimport sans perte |
+| OneDrive | ⚠ logique vérifiée, connexion réelle **non vérifiée** | unitaires avec OneDrive simulé ; aucun identifiant d'application Microsoft disponible |
+| Conflits | ⚠ idem | tests à deux appareils simulés : aucun écrasement, choix explicite |
+| Interruption réseau | ✅ | e2e « coupure réseau », unitaires reprise avec temporisation |
+| Sécurité | ✅ | e2e import malveillant/XSS, unitaires (recherche de secrets, absence d'`innerHTML`, CSP, config), `npm audit` |
+| Déploiement depuis extraction neuve | ✅ | §5 |
+
+## 4. Journal des anomalies
+
+| ID | Gravité | Reproduction | Attendu | Observé | Correction |
+|---|---|---|---|---|---|
+| BUG-01 | Majeure | Boucle sinueuse autour de Millau | Routes goudronnées | Points générés accrochés à des pistes ; jusqu'à 7 km non revêtus, `exclude_unpaved` sans effet | `search_filter.min_road_class: tertiary` sur les points générés : 1,84 km → 0 km non revêtu |
+| BUG-02 | Majeure | Boucles Annecy et Millau | Aucune portion répétée | 9,6 % et 9 % répétés | Suppression des points en cul-de-sac + exclusions ciblées cumulées + affinage sur tout le classement |
+| BUG-03 | Mineure | Comparer sinuosité Sinueux / Rapide | Valeurs différenciées | ≈ 95 partout | Recalibrage de l'indice (seuils 40° / 60°) |
+| BUG-04 | Majeure | Annecy→Grenoble Compromis | Différent de Sinueux | Tracé identique | `use_highways` 0,4 + candidat de référence rapide |
+| BUG-05 | Mineure | Boucle Clermont | Seul le tronc commun au départ toléré | 3,5 km répétés classés « départ » | Classement point par point |
+| BUG-06 | Bloquante | Ouvrir la page construite | Carte affichée | « Worker failed to load » | `setWorkerUrl` avec import `?url` |
+| BUG-07 | Bloquante | Ouvrir la page | Carte visible | Hauteur 0 (CSS MapLibre) | Correction de spécificité CSS |
+| BUG-08 | Mineure | Champ Départ rempli, écran étroit | Bouton d'effacement visible | Débordement | Champ flexible, boutons 40 px |
+| BUG-09 | Majeure | Mode Itinéraire après une boucle | Trajet direct | Objectif 120 km conservé → détours non demandés | Objectif lié au mode (trouvé par e2e) |
+| BUG-10 | Mineure | Statistiques d'une boucle | Statistiques calculées | Échec `edge_walk` sur boucle | `walk_or_snap` |
+| BUG-11 | Majeure (UX) | Calcul sur smartphone | Résultat visible | Résultat hors écran, panneau replié tronqué | État « mi-hauteur », défilement vers le résultat, ligne de résumé |
+
+Aucune anomalie connue ouverte.
+
+## 5. Extraction neuve
+
+Archive `plein-angle-v1.0.0-2026-12-08.zip` (somme SHA-256 vérifiée) décompressée dans un dossier vide :
+
+| Étape | Résultat |
+|---|---|
+| `npm ci` | ✅ 0 vulnérabilité |
+| `npm run typecheck` | ✅ code de sortie 0 |
+| `npm test` | ✅ 84/84 |
+| `npm run build` | ✅ |
+| `npm run preview` + requêtes HTTP (`/`, `/config.json`, `/data/base-initiale.json`) | ✅ 200 |
+| `npx playwright test --project=ordinateur` | ✅ 9 réussis, 1 ignoré (réseau réel) |
+
+Contrôle de secrets de l'archive (clés privées, `client_secret`, jetons JWT, `refresh_token`) : aucun trouvé ; efficacité du contrôle vérifiée sur un faux jeton injecté.
+
+## 6. Risques, limites et points restant à vérifier
+
+1. **Pas d'URL publique** : aucun hébergement n'était connecté à l'environnement de développement. Prérequis : un dépôt GitHub (workflow fourni) ou tout hébergeur statique.
+2. **OneDrive réel non testé** : nécessite l'enregistrement d'une application Microsoft (gratuit, ≈ 10 min, voir docs/ONEDRIVE.md) puis le scénario manuel décrit.
+3. **Services gratuits tiers** (Valhalla FOSSGIS 1 req/s, Photon) : aucune garantie de disponibilité ; une audience importante impose l'auto-hébergement (docs/DEPLOIEMENT.md).
+4. Boucles en zone peu maillée (vallées, presqu'îles) : portions répétées possibles, toujours signalées.
+5. Les durées sont des estimations du moteur, non des temps réels de conduite moto.
+6. Tests réalisés sur Chromium uniquement (Safari / Firefox non testés automatiquement).
+
+## Annexe — anomalie de l'outillage
+
+| ID | Gravité | Reproduction | Attendu | Observé | Correction |
+|---|---|---|---|---|---|
+| BUG-12 | Majeure (sécurité livraison) | `npm run package` | Recherche de secrets effective | `--` placé avant `--exclude-dir` : option lue comme fichier, contrôle inopérant | Options réordonnées, motifs élargis (JWT, refresh_token), test par injection d'un faux jeton |
