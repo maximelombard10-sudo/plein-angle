@@ -7,13 +7,15 @@ export const MIN_STYLE = JSON.stringify({ version: 8, sources: {}, layers: [{ id
 export interface Mocks { routeRequests: any[]; failRouting: boolean }
 
 /** Simule les services externes à partir de réponses réelles enregistrées. */
-export async function mockServices(page: Page): Promise<Mocks> {
+export async function mockServices(page: Page, terrain = false): Promise<Mocks> {
+  if (!terrain) await page.addInitScript(() => { if (localStorage.getItem('plein-angle:map-3d') === null) localStorage.setItem('plein-angle:map-3d', 'false'); });
   const m: Mocks = { routeRequests: [], failRouting: false };
   // aucun autre accès externe n'est autorisé pendant les tests
   // (déclaré en premier : Playwright donne priorité aux routes déclarées en dernier)
   await page.route(/^https:\/\//, (r) => r.abort());
   await page.route('https://tiles.openfreemap.org/**', (r) =>
     r.request().url().includes('/styles/') ? r.fulfill({ contentType: 'application/json', body: MIN_STYLE }) : r.abort());
+  await page.route('https://tiles.mapterhorn.com/**', (r) => r.fulfill({ contentType: 'image/webp', body: readFileSync(new URL('../fixtures/terrain-flat.webp', import.meta.url)) }));
   await page.route('https://valhalla1.openstreetmap.de/**', async (r) => {
     const req: Request = r.request();
     if (m.failRouting) return r.abort('internetdisconnected');

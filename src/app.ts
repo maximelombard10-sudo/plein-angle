@@ -215,7 +215,7 @@ export class App {
       const input = h('input', { type: 'radio', name: 'profile', id: `prof-${id}`, value: id, checked: d.profile === id }) as HTMLInputElement;
       input.addEventListener('change', () => { this.draft.profile = id; this.draft.variant = 0; if (!this.draft.locked) this.draft.vias = this.draft.vias.filter((v) => !v.generated); this.invalidate(); this.store.updateSettings({ defaultProfile: id }); });
       prof.append(input, h('label', { for: `prof-${id}`, class: `profile profile-${id}` },
-        h('span', { class: 'profile-name' }, p.label), h('span', { class: 'profile-desc' }, p.description)));
+        h('span', { class: 'profile-name' }, p.label), h('span', { class: 'profile-desc', title: p.description }, ({ sinueux: 'Plus de virages', compromis: 'Plaisir & temps', rapide: 'Le plus direct' })[id])));
     }
 
     const go = h('button', { type: 'button', class: 'btn btn-primary btn-lg', id: 'compute' }, 'Calculer');
@@ -232,8 +232,8 @@ export class App {
       endBlock,
       h('div', { class: 'field' }, h('div', { class: 'field-label' }, 'Étapes'), viasBox, addVia),
       targetBox,
-      headingField,
       prof,
+      h('details', { class: 'advanced-options', hidden: d.mode !== 'boucle', open: d.heading !== null }, h('summary', {}, 'Options de la boucle'), headingField),
       h('section', { id: 'result', class: 'result', 'aria-live': 'polite' }),
     );
     const footer = $('#plan-footer');
@@ -676,7 +676,7 @@ export class App {
       h('div', {}, h('dt', {}, 'Sinuosité'), h('dd', {}, `${sinu}`, h('small', {}, '/100'))),
     );
     const meter = h('div', { class: 'meter', role: 'img', 'aria-label': `Indice de sinuosité ${sinu} sur 100` }, h('span', { style: `width:${sinu}%` }));
-    const warns = h('ul', { class: 'warnings' });
+    const warns = h('ul', { class: 'warnings', id: 'route-warnings' });
     for (const w of route.warnings) warns.append(h('li', { class: `w-${w.severity}` }, icon(w.severity === 'warn' ? 'warn' : 'info', 16), h('span', {}, w.message)));
     if (!route.warnings.length) warns.append(h('li', { class: 'w-ok' }, icon('info', 16), h('span', {}, d.mode === 'boucle' ? 'Aucun tronçon emprunté deux fois. Critères respectés.' : 'Critères respectés.')));
     const actions = h('div', { class: 'result-actions' },
@@ -685,7 +685,9 @@ export class App {
       h('button', { type: 'button', class: 'btn btn-ghost', id: 'gpx', onclick: () => this.exportGpx() }, icon('download', 18), 'GPX'),
     );
     const meta = r ? h('p', { class: 'muted small' }, `${r.candidates.length} variante(s) comparée(s) · ${r.requests} calcul(s) · profil ${PROFILES[d.profile].label}`) : null;
-    box.append(h('h3', {}, 'Parcours proposé'), stats, meter, warns, actions);
+    const warningCount = route.warnings.filter(w => w.severity === 'warn').length;
+    const warningShortcut = warningCount ? h('button', { type: 'button', class: 'warning-shortcut', 'aria-controls': 'route-warnings', onclick: () => warns.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, icon('warn', 15), `${warningCount} point${warningCount > 1 ? 's' : ''} à vérifier`, h('span', { class: 'muted' }, 'Voir')) : null;
+    box.append(h('h3', {}, 'Parcours proposé'), stats, meter, warningShortcut, actions, warns);
     if (meta) box.append(meta);
   }
 

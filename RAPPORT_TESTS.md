@@ -133,3 +133,13 @@ Corrections vérifiées : durée route réelle plutôt que distance initiale, ar
 - 43 scénarios Playwright de l'application réussis et 5 ignorés volontairement (clavier hors écran concerné, réseaux réels opt-in). Trois captures de planification et trois captures de résultat réalisées via trois scénarios visuels supplémentaires, réussis. Total de la session finale : 46 réussis, 5 ignorés. Les captures utilisent le fond cartographique et le routage simulés ; la connectivité réelle au moteur est attestée par le banc Strasbourg ci-dessus, pas par ces captures.
 - Test dédié : bouton de calcul visible dans les trois formats, masqué dans Mes sorties et Données, réapparaît à la planification. Test GPS autorisé/refusé réussi sur trois formats. Test des icônes iOS/Android et du manifeste réussi sur trois formats.
 - Aucun déploiement public de 1.0.3 au moment de ce rapport. CI distante et vérification de l'URL publique après déploiement à contrôler avant de déclarer la mise en ligne.
+
+
+## Version candidate 1.1.0 — Plein Angle 3D (27 décembre 2026)
+
+- Reprise exacte du main 46119019439335c109d71d8d9853f84a22ead034 (version publiée 1.0.3). Code métier et stockage inchangés.
+- TypeScript strict, build de production, 97/97 tests unitaires réussis.
+- Nouveau test 2D/3D : chargement du DEM simulé, persistance du choix, maintien du résultat et absence de nouveau calcul lors de la bascule. Les autres scénarios utilisent la vue 2D pour éviter le coût du rendu logiciel.
+- Test de bout en bout avec services réels, navigateur mobile en émulation iPhone (sur build local final) : Annecy, boucle Sinueux, cible 120 min ; 63 km et 1 h 59, indice 93/100. 13 réponses moteur HTTP 200 (12 variantes et contrôle de surface), 34 réponses cartographiques HTTP 200, 19 réponses Mapterhorn HTTP 200, aucune erreur JavaScript. Le trajet signale 1,3 km de répétition, 1,6 km partagé près du départ et environ 1,2 km de revêtement non goudronné selon les données disponibles ; ce ne sont pas des garanties de circulation.
+- La cartographie et le relief utilisent un fournisseur public sans clé, [Mapterhorn](https://mapterhorn.com/data-access/). Licence et sources [détaillées](https://mapterhorn.com/attribution/), attribution présente sur la carte ; aucune donnée d'altitude inventée. Le relief est un affichage complémentaire, pas une modification du calcul de route.
+- Les tests navigateur sont réalisés sous Chromium ou émulation mobile ; iPhone Safari physique et vrai OneDrive non testés. Ne pas annoncer la publication tant que GitHub Actions et le site public ne sont pas vérifiés.

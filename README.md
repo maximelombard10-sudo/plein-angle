@@ -2,7 +2,7 @@
 
 Application web de planification de sorties moto : boucles et itinéraires optimisés pour le plaisir de conduite, utilisable **sans compte, sans clé API, sans installation**.
 
-Version **1.0.3** — 26 décembre 2026.
+Version **1.1.0** — 28 décembre 2026.
 
 ## Fonctionnalités
 
@@ -13,12 +13,17 @@ Version **1.0.3** — 26 décembre 2026.
 | 3 profils réellement distincts : Sinueux / Compromis / Rapide | Opérationnel | Annecy → Grenoble : 2 h 47 / 1 h 59 / 1 h 24, sinuosité 73 / 52 / 12 |
 | Détection des tronçons répétés (même sens et sens inverse), réparation automatique, signalement des exceptions | Opérationnel | tests unitaires + banc réel |
 | Restrictions de circulation moto, routes interdites, pistes non revêtues | Délégué au moteur Valhalla (profil `motorcycle`) + contrôle a posteriori du revêtement | voir limites |
+| Vue 3D : perspective, données de relief réelles, ombrage topographique, retour 2D et préférence locale | Opérationnel | test navigateur et données DEM réelles |
 | Carte interactive : ajout, déplacement (glisser), suppression, réordonnancement des étapes, recalcul automatique | Opérationnel | tests e2e |
 | Sorties : enregistrer, modifier, renommer, dupliquer, supprimer (avec annulation), consulter | Opérationnel | tests e2e |
 | Export GPX (GPS moto) | Opérationnel | test unitaire |
 | Base JSON versionnée, schéma formel, import / export, migrations, sauvegardes automatiques | Opérationnel | tests unitaires + e2e |
 | Synchronisation OneDrive facultative (multi-appareils, conflits explicites, reprise réseau) | Code complet et testé avec un OneDrive simulé ; **nécessite un identifiant d'application Microsoft** (non fourni) | voir [docs/ONEDRIVE.md](docs/ONEDRIVE.md) |
 | Ordinateur, tablette, smartphone ; clavier ; lecteurs d'écran | Opérationnel | tests e2e sur 3 formats |
+
+## Relief et navigation
+
+La carte s’affiche en perspective 3D ; le relief réel se charge à partir du zoom 7, pour limiter les ressources au démarrage. Utilisez **2D / 3D** à droite pour revenir à une carte à plat ou afficher le relief : le choix est conservé sur cet appareil, sans modifier la sortie. Les données de relief sont fournies par [Mapterhorn](https://mapterhorn.com/attribution), avec une source DEM séparée de l’ombrage à résolution plus basse. Le calcul reste indépendant du relief et de la présentation ; en cas de problème de relief, choisir 2D. Le fond vectoriel reste [OpenFreeMap](https://openfreemap.org/). Les informations cartographiques sont indicatives ; vérifier les panneaux et conditions réelles.
 
 ## Sur mobile
 
@@ -47,7 +52,7 @@ Le dossier `dist/` (également fourni dans l'archive) peut être déposé tel qu
 ```bash
 npm run typecheck   # TypeScript strict
 npm test            # 97 tests unitaires (Vitest)
-npm run test:e2e    # 15 scénarios × 3 formats d'écran (selon appareil) (Playwright, services simulés)
+npm run test:e2e    # 16 scénarios × 3 formats d'écran (selon appareil) (Playwright, services simulés)
 npm run check       # tout ce qui précède
 npm run bench       # banc d'essai sur le moteur RÉEL (réseau requis, ~2 min)
 RESEAU_REEL=1 npx playwright test reel --project=ordinateur   # parcours complet sur les services réels

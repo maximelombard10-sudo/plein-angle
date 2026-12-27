@@ -9,7 +9,7 @@ import {
   type Database, type Outing,
 } from './schema';
 
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.1.0';
 
 export function exportDocument(db: Database): string {
   const doc = {

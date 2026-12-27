@@ -2,6 +2,17 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versions [SemVer](https://semver.org/lang/fr/).
 
+## [1.1.0] — 2026-12-28
+
+### Ajouté
+- Carte en perspective 3D réelle : terrain Mapterhorn (échelle d'altitude 1:1), ombrage, palette topographique, geste de rotation et bouton 2D/3D mémorisé.
+- Terrain chargé à partir du zoom 7 seulement ; sources retirées en vue 2D. Aucun compte ou clé API supplémentaire.
+- Cockpit épuré, panneau flottant, profils plus compacts, options secondaires repliables, actions de résultat immédiatement accessibles.
+
+### Préservé
+- Calcul et qualité des itinéraires, trois modes, GPS, stockage local, format de données, icône iOS/Android, GPX/JSON et OneDrive facultatif.
+- Le mode 2D ne recalcule pas l'itinéraire, et le mode 3D est une aide visuelle, pas une nouvelle donnée de routage.
+
 ## [1.0.3] — 2026-12-26
 
 ### Ajouté
