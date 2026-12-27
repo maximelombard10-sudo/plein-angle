@@ -687,7 +687,9 @@ export class App {
     const meta = r ? h('p', { class: 'muted small' }, `${r.candidates.length} variante(s) comparée(s) · ${r.requests} calcul(s) · profil ${PROFILES[d.profile].label}`) : null;
     const warningCount = route.warnings.filter(w => w.severity === 'warn').length;
     const warningShortcut = warningCount ? h('button', { type: 'button', class: 'warning-shortcut', 'aria-controls': 'route-warnings', onclick: () => warns.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, icon('warn', 15), `${warningCount} point${warningCount > 1 ? 's' : ''} à vérifier`, h('span', { class: 'muted' }, 'Voir')) : null;
-    box.append(h('h3', {}, 'Parcours proposé'), stats, meter, warningShortcut, actions, warns);
+    box.append(h('h3', {}, 'Parcours proposé'), stats, meter);
+    if (warningShortcut) box.append(warningShortcut);
+    box.append(actions, warns);
     if (meta) box.append(meta);
   }
 
