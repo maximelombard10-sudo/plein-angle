@@ -107,3 +107,29 @@ Contrôle de secrets de l'archive (clés privées, `client_secret`, jetons JWT, 
 | ID | Gravité | Reproduction | Attendu | Observé | Correction |
 |---|---|---|---|---|---|
 | BUG-12 | Majeure (sécurité livraison) | `npm run package` | Recherche de secrets effective | `--` placé avant `--exclude-dir` : option lue comme fichier, contrôle inopérant | Options réordonnées, motifs élargis (JWT, refresh_token), test par injection d'un faux jeton |
+
+## Complément — version 1.0.2 (26 décembre 2026)
+
+La version 1.0.1 ci-dessus correspond au précédent déploiement. Résultats effectivement obtenus sur la copie Git de 1.0.2 :
+
+| Vérification | Résultat |
+|---|---|
+| Installation des dépendances et types Node explicites ; typage strict | Réussie |
+| Tests unitaires (9 fichiers) | 97/97 |
+| Construction Vite de production | Réussie |
+| Scénarios de navigateur, services simulés, ordinateur/tablette/smartphone | 34 réussis, 5 ignorés (clavier hors écran concerné, réseaux réels opt-in) |
+| Icônes, manifeste et chemins relatifs (3 formats d'écran) | 3/3 |
+| Banc réel Valhalla : boucle sinueuse de 120 min à Strasbourg | 75,6 km ; 125,1 min (+4,2 %) ; 0 % répété hors tolérance de départ ; indice de sinuosité 64/100 ; 12 requêtes ; 15,0 s ; aucun avertissement |
+
+Chromium local 158 (Playwright, exécutable de remplacement : le téléchargement du navigateur Playwright standard était bloqué). Les scénarios réels ci-dessus pour la version 1.0.1 sont historiques. Le banc Strasbourg 1.0.2 a utilisé le véritable moteur FOSSGIS et le test navigateur utilise des réponses enregistrées. Safari sur iPhone physique, OneDrive réel et déploiement de cette nouvelle version ne sont pas attestés par les tests locaux.
+
+Corrections vérifiées : durée route réelle plutôt que distance initiale, arrêt sur panne globale au lieu de multiplier les requêtes, annulation des demandes obsolètes et de l'attente de reprise, délai de réception du corps JSON, invalidation des anciennes adresses et contrôle du débit des demandes Nominatim. Une panne simulée du moteur interrompt l'exploration dès la première demande épuisée ; une variante déjà reçue reste disponible avec avertissement. Les icônes sont rendues en 180, 192 et 512 px, PNG opaques, avec un SVG source et un manifeste conservant le sous-chemin GitHub Pages.
+
+## Version candidate 1.0.3 — refonte de l'interface et intégration du correctif GPS (26 décembre 2026)
+
+- Conservation du nouveau correctif « Ma position » de main (aeeb7c4), avec deuxième essai de localisation et aide iPhone.
+- Nouvelle identité graphique, logo intégré, panneau et profils restylés, chiffres du parcours mis en valeur, calcul accessible en permanence dans le panneau, carte cadrée selon la place réellement disponible (sans doubler la marge du panneau desktop).
+- Le build final et le typage strict passent, 97/97 tests unitaires.
+- 43 scénarios Playwright de l'application réussis et 5 ignorés volontairement (clavier hors écran concerné, réseaux réels opt-in). Trois captures de planification et trois captures de résultat réalisées via trois scénarios visuels supplémentaires, réussis. Total de la session finale : 46 réussis, 5 ignorés. Les captures utilisent le fond cartographique et le routage simulés ; la connectivité réelle au moteur est attestée par le banc Strasbourg ci-dessus, pas par ces captures.
+- Test dédié : bouton de calcul visible dans les trois formats, masqué dans Mes sorties et Données, réapparaît à la planification. Test GPS autorisé/refusé réussi sur trois formats. Test des icônes iOS/Android et du manifeste réussi sur trois formats.
+- Aucun déploiement public de 1.0.3 au moment de ce rapport. CI distante et vérification de l'URL publique après déploiement à contrôler avant de déclarer la mise en ligne.

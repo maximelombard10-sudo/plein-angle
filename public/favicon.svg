@@ -1,1 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0c0d0f"/><path d="M8 46 C 22 46, 22 18, 36 18 S 50 46, 56 46" fill="none" stroke="#ff6a2b" stroke-width="7" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Plein Angle — route sinueuse">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#232932"/>
+      <stop offset="1" stop-color="#0c0d0f"/>
+    </linearGradient>
+    <linearGradient id="road" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#ff5a23"/>
+      <stop offset="1" stop-color="#ff995d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="none" stroke="#424954" stroke-width="2" opacity=".42">
+    <path d="M-20 177 C95 96 119 27 251-7 S413 35 540 8"/>
+    <path d="M-20 220 C98 147 154 116 153 65 S331 49 390 20 S480 22 540 47"/>
+    <path d="M-25 478 C94 397 105 452 195 422 S348 408 540 334"/>
+    <path d="M-25 522 C102 438 166 486 235 459 S398 438 540 374"/>
+  </g>
+  <path d="M154 360 C257 360 354 328 332 266 C310 205 177 277 177 205 C177 153 248 145 358 145"
+        fill="none" stroke="#08090b" stroke-opacity=".62" stroke-width="82" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 8)"/>
+  <path d="M154 360 C257 360 354 328 332 266 C310 205 177 277 177 205 C177 153 248 145 358 145"
+        fill="none" stroke="url(#road)" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M154 360 C257 360 354 328 332 266 C310 205 177 277 177 205 C177 153 248 145 358 145"
+        fill="none" stroke="#30160c" stroke-width="6" stroke-dasharray="14 14" stroke-linecap="round"/>
+  <circle cx="154" cy="360" r="13" fill="#f3f4f4" stroke="#30160c" stroke-width="5"/>
+  <circle cx="358" cy="145" r="13" fill="#f3f4f4" stroke="#30160c" stroke-width="5"/>
+</svg>

@@ -72,4 +72,43 @@ describe('client Valhalla', () => {
     const { c } = client([ok]);
     await expect(c.route({ locations: [{ lat: 45, lon: 6 }, { lat: 45.1, lon: 6.1 }], costing: {} }, ctrl.signal)).rejects.toMatchObject({ code: 'aborted' });
   });
+  it('une requête annulée dans la file ne contacte pas le serveur', async () => {
+    let release!: (r: Response) => void;
+    const { c, calls } = client([() => new Promise<Response>(r => { release = r; }), ok]);
+    const req = { locations: [{ lat: 45, lon: 6 }, { lat: 45.1, lon: 6.1 }], costing: {} };
+    const first = c.route(req);
+    await Promise.resolve();
+    const ctrl = new AbortController();
+    const waiting = c.route(req, ctrl.signal);
+    await Promise.resolve();
+    ctrl.abort();
+    await expect(waiting).rejects.toMatchObject({ code: 'aborted' });
+    expect(calls).toHaveLength(1);
+    release(ok());
+    await first;
+    await c.route(req);
+    expect(calls).toHaveLength(2);
+  });
+  it('annulation immédiate pendant le délai de nouvelle tentative', async () => {
+    let entered!: () => void;
+    const started = new Promise<void>(r => { entered = r; });
+    const { c, calls } = client([() => new Response('{}', { status: 429 }), ok], {
+      minIntervalMs: 0, sleep: () => { entered(); return new Promise<void>(() => {}); },
+    });
+    const ctrl = new AbortController();
+    const pending = c.route({ locations: [{ lat: 45, lon: 6 }, { lat: 45.1, lon: 6.1 }], costing: {} }, ctrl.signal);
+    await started;
+    ctrl.abort();
+    await expect(pending).rejects.toMatchObject({ code: 'aborted' });
+    expect(calls).toHaveLength(1);
+  });
+  it('délai de réception du corps JSON également borné', async () => {
+    const c = new ValhallaClient({ baseUrl: 'https://x', timeoutMs: 25, retries: 0, minIntervalMs: 0,
+      fetchImpl: (async (_url: string, init: RequestInit) => new Response(new ReadableStream({
+        start(controller) { init.signal!.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError'))); },
+      }))) as unknown as typeof fetch,
+    });
+    await expect(c.route({ locations: [{ lat: 45, lon: 6 }, { lat: 45.1, lon: 6.1 }], costing: {} })).rejects.toMatchObject({ code: 'timeout' });
+  });
+
 });

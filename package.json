@@ -1,6 +1,6 @@
 {
   "name": "plein-angle",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Plein Angle — itinéraires et boucles moto (application web)",
   "scripts": {
     "dev": "vite",
@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
+    "@types/node": "22.20.8",
     "ajv": "8.20.0",
     "typescript": "7.0.2",
     "vite": "8.4.2",

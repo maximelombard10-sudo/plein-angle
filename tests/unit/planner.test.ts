@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { haversine } from '../../src/core/geo';
 import { loopWaypoints, planItinerary, planLoop, score, evaluate } from '../../src/core/planner';
 import { PROFILES } from '../../src/core/profiles';
-import { RoutingError } from '../../src/services/valhalla';
+import { RoutingError, routingError } from '../../src/services/valhalla';
 import { densify, FakeRouter } from './fake-router';
 
 const A = { lat: 45.8992, lon: 6.1294 };
@@ -90,6 +90,28 @@ describe('boucles', () => {
   it('durée → distance cible via la vitesse moyenne du profil', async () => {
     const res = await planLoop(new FakeRouter(), { start: A, target: { type: 'duration', value: 120 }, profile: 'compromis' });
     expect(res.targetKm).toBeCloseTo(130, 0);
+  });
+  it('durée cible corrigée d’après le temps réel du moteur, même sur routes lentes', async () => {
+    const r = new FakeRouter({ speedKmh: () => 35 });
+    const res = await planLoop(r, { start: A, target: { type: 'duration', value: 120 }, profile: 'compromis' });
+    expect(Math.abs(res.best.route.timeS / 60 - 120)).toBeLessThan(18);
+    expect(res.warnings.some((w) => w.code === 'distance_gap')).toBe(false);
+    expect(r.calls.length).toBeLessThanOrEqual(12);
+  });
+  it('une panne globale arrête l’exploration après la première requête épuisée', async () => {
+    const r = new FakeRouter();
+    r.route = async (req) => { r.calls.push(req); throw routingError('network'); };
+    await expect(planLoop(r, { start: A, target: { type: 'distance', value: 100 }, profile: 'sinueux' })).rejects.toMatchObject({ code: 'network' });
+    expect(r.calls).toHaveLength(1);
+  });
+  it('une panne après un premier résultat conserve le parcours déjà calculé', async () => {
+    const r = new FakeRouter();
+    const original = r.route.bind(r);
+    r.route = async (req) => { if (!r.calls.length) return original(req); r.calls.push(req); throw routingError('rate_limit'); };
+    const res = await planLoop(r, { start: A, target: { type: 'distance', value: 100 }, profile: 'sinueux' });
+    expect(r.calls).toHaveLength(2);
+    expect(res.best.route.lengthKm).toBeGreaterThan(0);
+    expect(res.warnings.some(w => w.code === 'partial_failure' && w.message.includes('indisponible'))).toBe(true);
   });
   it('aller-retour (cul-de-sac) : réparation par suppression du point et exclusion ciblée', async () => {
     // Le faux moteur ajoute un aller-retour de 3 km au premier point généré tant qu'il existe.

@@ -2,7 +2,7 @@
 
 Application web de planification de sorties moto : boucles et itinéraires optimisés pour le plaisir de conduite, utilisable **sans compte, sans clé API, sans installation**.
 
-Version **1.0.0** — 8 décembre 2026.
+Version **1.0.3** — 26 décembre 2026.
 
 ## Fonctionnalités
 
@@ -19,6 +19,10 @@ Version **1.0.0** — 8 décembre 2026.
 | Base JSON versionnée, schéma formel, import / export, migrations, sauvegardes automatiques | Opérationnel | tests unitaires + e2e |
 | Synchronisation OneDrive facultative (multi-appareils, conflits explicites, reprise réseau) | Code complet et testé avec un OneDrive simulé ; **nécessite un identifiant d'application Microsoft** (non fourni) | voir [docs/ONEDRIVE.md](docs/ONEDRIVE.md) |
 | Ordinateur, tablette, smartphone ; clavier ; lecteurs d'écran | Opérationnel | tests e2e sur 3 formats |
+
+## Sur mobile
+
+Ouvrir [Plein Angle](https://maximelombard10-sudo.github.io/plein-angle/) dans Safari (iPhone) ou Chrome (Android). Sur iPhone : Partager → Ajouter à l’écran d’accueil. Sur Android : menu → Ajouter à l’écran d’accueil ou Installer l’application si proposé. Icône dédiée et affichage autonome ; le calcul et la carte nécessitent une connexion internet.
 
 ## Démarrage rapide
 
@@ -42,8 +46,8 @@ Le dossier `dist/` (également fourni dans l'archive) peut être déposé tel qu
 
 ```bash
 npm run typecheck   # TypeScript strict
-npm test            # 84 tests unitaires (Vitest)
-npm run test:e2e    # 9 scénarios × 3 formats d'écran (Playwright, services simulés)
+npm test            # 97 tests unitaires (Vitest)
+npm run test:e2e    # 15 scénarios × 3 formats d'écran (selon appareil) (Playwright, services simulés)
 npm run check       # tout ce qui précède
 npm run bench       # banc d'essai sur le moteur RÉEL (réseau requis, ~2 min)
 RESEAU_REEL=1 npx playwright test reel --project=ordinateur   # parcours complet sur les services réels

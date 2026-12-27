@@ -56,10 +56,13 @@ export function targetToKm(target: PlanTarget, profile: Profile): number {
   return target.type === 'distance' ? target.value : (target.value / 60) * profile.avgSpeedKmh;
 }
 
+function targetAmount(r: RouteResult, target: PlanTarget): number {
+  return target.type === 'distance' ? r.lengthKm : r.timeS / 60;
+}
+
 function targetError(r: RouteResult, target: PlanTarget | null): number {
   if (!target) return 0;
-  if (target.type === 'distance') return Math.abs(r.lengthKm - target.value) / target.value;
-  return Math.abs(r.timeS / 60 - target.value) / target.value;
+  return Math.abs(targetAmount(r, target) - target.value) / target.value;
 }
 
 export function evaluate(
@@ -329,7 +332,7 @@ export async function planLoop(
   if (targetKm > MAX_LOOP_KM) throw new RoutingError('bad_request', `Une boucle est limitée à ${MAX_LOOP_KM} km (environ ${Math.round(MAX_LOOP_KM / p.avgSpeedKmh)} h).`);
   const variant = input.variant ?? 0;
   const rnd = mulberry32(variant * 7919 + Math.round(input.start.lat * 1000) + Math.round(input.start.lon * 1000) * 31);
-  const budget = input.budget ?? 12;
+  const budget = Math.min(12, Math.max(1, Math.floor(input.budget ?? 12)));
   const n = targetKm < 40 ? 3 : 4;
   const radius = (targetKm * 1000) / (p.tortuosity * polyPerimeter(n + 1));
   const thetas: number[] =
@@ -350,10 +353,11 @@ export async function planLoop(
   let requests = 0;
   let failures = 0;
   let lastError: RoutingError | null = null;
+  let serviceUnavailable = false;
   interface Entry { e: Evaluated; shape: LoopShape; exclude: LatLng[]; refined: boolean }
   const all: Entry[] = [];
   const runShape = async (shape: LoopShape, label: string, exclude: LatLng[] = []) => {
-    if (requests >= budget) return null;
+    if (requests >= budget || serviceUnavailable) return null;
     onProgress(requests, budget, label);
     const wps = loopWaypoints(input.start, shape);
     const locs: RouteLocation[] = [
@@ -366,6 +370,9 @@ export async function planLoop(
     if (res instanceof RoutingError) {
       failures++;
       lastError = res;
+      // Après les tentatives du client, une panne globale ne sera pas résolue
+      // en envoyant les mêmes requêtes pour les autres directions.
+      if (['network', 'timeout', 'rate_limit', 'server'].includes(res.code)) serviceUnavailable = true;
       return null;
     }
     const e = evaluate(res[0], wps.map((w) => ({ ...w, generated: true })), label);
@@ -381,10 +388,11 @@ export async function planLoop(
   // Tour 2 : affinage itératif du meilleur candidat non encore affiné
   // (correction de distance, suppression des points en cul-de-sac,
   // exclusion ciblée des routes empruntées deux fois).
-  const distTarget: PlanTarget = input.target.type === 'distance' ? input.target : { type: 'distance', value: targetKm };
-  const rankAll = () => rank(all.map((x) => x.e), p, distTarget);
-  const needsWork = (e: Evaluated) => Math.abs(e.route.lengthKm - targetKm) / targetKm > 0.06 || e.ov.ratio > 0.003;
-  while (requests < budget) {
+  // Les km estimés servent uniquement à initialiser la géométrie.
+  // Pour une demande en minutes, optimiser la durée renvoyée par le moteur.
+  const rankAll = () => rank(all.map((x) => x.e), p, input.target);
+  const needsWork = (e: Evaluated) => targetError(e.route, input.target) > 0.06 || e.ov.ratio > 0.003;
+  while (requests < budget && !serviceUnavailable) {
     const ranked = rankAll();
     const entry = ranked
       .map((e) => all.find((x) => x.e === e)!)
@@ -393,8 +401,8 @@ export async function planLoop(
     entry.refined = true;
     const { e, shape } = entry;
     const next: LoopShape = { ...shape, shifts: [...shape.shifts], scales: [...shape.scales], jitter: [...shape.jitter], removed: [...shape.removed] };
-    if (Math.abs(e.route.lengthKm - targetKm) / targetKm > 0.06) {
-      next.radius = shape.radius * Math.min(1.6, Math.max(0.6, targetKm / e.route.lengthKm));
+    if (targetError(e.route, input.target) > 0.06) {
+      next.radius = shape.radius * Math.min(1.6, Math.max(0.6, input.target.value / Math.max(targetAmount(e.route, input.target), 0.01)));
     }
     let exclude = entry.exclude;
     if (e.ov.zones.length) {
@@ -435,7 +443,7 @@ export async function planLoop(
   const best = ranked[0];
   const warnings = buildWarnings(best, p, input.target, true);
   if (failures) {
-    warnings.push({ code: 'partial_failure', severity: 'info', message: `${failures} proposition(s) n’ont pas pu être calculées (zone sans route praticable).` });
+    warnings.push({ code: 'partial_failure', severity: 'info', message: serviceUnavailable ? 'Recherche interrompue : le service de routage est momentanément indisponible. Meilleure proposition déjà calculée affichée.' : `${failures} proposition(s) n’ont pas pu être calculées (zone sans route praticable).` });
   }
   onProgress(budget, budget, 'Terminé');
   return { best, candidates: ranked, warnings, requests, targetKm };

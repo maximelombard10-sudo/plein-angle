@@ -18,6 +18,40 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     expect(errors).toEqual([]);
   });
 
+  test('bouton de calcul permanent, masqué hors planification', async ({ page }) => {
+    await mockServices(page);
+    await page.goto('./');
+    const go = page.getByRole('button', { name: 'Calculer', exact: true });
+    await expect(go).toBeInViewport();
+    await page.getByRole('button', { name: /Mes sorties/ }).click();
+    await expect(go).toBeHidden();
+    await page.getByRole('button', { name: 'Planifier' }).click();
+    await expect(go).toBeInViewport();
+  });
+
+  test('icônes mobiles et manifeste installable, chemins valides', async ({ page }) => {
+    await mockServices(page);
+    await page.goto('./');
+    const data = await page.evaluate(async () => {
+      const touch = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')!;
+      const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!;
+      const manifest = await (await fetch(manifestLink.href)).json();
+      const items = await Promise.all(manifest.icons.filter((i: { type: string }) => i.type === 'image/png').map(async (i: { src: string }) => {
+        const res = await fetch(new URL(i.src, manifestLink.href));
+        const bitmap = await createImageBitmap(await res.blob());
+        const size = [bitmap.width, bitmap.height];
+        bitmap.close();
+        return size;
+      }));
+      const touchRes = await fetch(touch.href);
+      const touchBitmap = await createImageBitmap(await touchRes.blob());
+      const size = [touchBitmap.width, touchBitmap.height];
+      touchBitmap.close();
+      return { display: manifest.display, shortName: manifest.short_name, sizes: items, touch: size };
+    });
+    expect(data).toMatchObject({ display: 'standalone', shortName: 'Plein Angle', sizes: [[192, 192], [512, 512]], touch: [180, 180] });
+  });
+
   test('boucle : calcul, avertissements, enregistrement, persistance après rechargement', async ({ page }) => {
     const m = await mockServices(page);
     await page.goto('/');
@@ -70,6 +104,45 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     m.failRouting = false;
     await page.locator('#result').getByRole('button', { name: 'Réessayer' }).click();
     await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toBeVisible({ timeout: 60_000 });
+  });
+
+  test('changer les critères pendant un calcul annule le résultat obsolète', async ({ page }) => {
+    await mockServices(page);
+    let release!: () => void;
+    let started!: () => void;
+    const pending = new Promise<void>(r => { started = r; });
+    const waiting = new Promise<void>(r => { release = r; });
+    await page.route('https://valhalla1.openstreetmap.de/route', async (r) => {
+      started();
+      await waiting;
+      await r.fulfill({ contentType: 'application/json', body: readFileSync(new URL('../fixtures/valhalla-itineraire.json', import.meta.url), 'utf8') }).catch(() => undefined);
+    });
+    try {
+      await page.goto('/');
+      await page.getByText('Itinéraire', { exact: true }).click();
+      await pickPlace(page, 'Départ', 'Annecy');
+      await pickPlace(page, 'Arrivée', 'Grenoble');
+      await page.locator('.profile-rapide').click();
+      await page.getByRole('button', { name: 'Calculer' }).click();
+      await pending;
+      await page.locator('.profile-compromis').click();
+      await expect(page.getByRole('button', { name: 'Calculer' })).toBeEnabled();
+      release();
+      await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toHaveCount(0);
+      await page.unroute('https://valhalla1.openstreetmap.de/route');
+      await page.getByRole('button', { name: 'Calculer' }).click();
+      await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toBeVisible({ timeout: 60_000 });
+    } finally { release(); }
+  });
+
+  test('modifier une adresse choisie force à choisir un nouveau résultat', async ({ page }) => {
+    await mockServices(page);
+    await page.goto('/');
+    await pickPlace(page, 'Départ', 'Annecy');
+    await page.getByRole('combobox', { name: 'Départ', exact: true }).fill('Grenoble');
+    await page.getByRole('button', { name: 'Calculer' }).click();
+    await expect(page.getByText('Indiquez un point de départ.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toHaveCount(0);
   });
 
   test('données : export JSON puis réimport sans perte dans un navigateur vierge', async ({ page, browser }) => {

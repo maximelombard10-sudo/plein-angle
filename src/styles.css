@@ -277,3 +277,104 @@ body.picking .map { cursor: crosshair; outline: 3px solid var(--accent); outline
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Signature Plein Angle : graphite, trajectoire et signalétique haute visibilité. */
+:root {
+  --bg: #0e1115;
+  --panel: #15191f;
+  --panel-2: #202630;
+  --line: #333b46;
+  --ink: #f2f4f6;
+  --muted: #aeb8c4;
+  --accent: #ff7034;
+  --accent-2: #ffa16f;
+  --radius: 12px;
+  --panel-w: 410px;
+  --top: 64px;
+}
+.topbar {
+  background: linear-gradient(115deg, #1d232c, #11151a 45%, #171b21);
+  border-bottom-color: #3a424e;
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  box-shadow: 0 6px 24px #0005;
+}
+.brand-icon { flex: none; width: 38px; height: 38px; border-radius: 10px; outline: 1px solid #414a55; }
+.brand { gap: 10px; }
+.brand-name { font-size: 25px; letter-spacing: -.025em; font-weight: 600; }
+.brand-name b { letter-spacing: -.04em; font-weight: 700; }
+.nav { gap: 5px; background: #0e1217; border: 1px solid #2e3742; border-radius: 12px; padding: 3px; }
+.nav-btn { min-height: 40px; border-radius: 9px; }
+.nav-btn[aria-current='page'] { box-shadow: none; border-radius: 9px; background: #ff703422; color: #ff9a68; }
+.sync-badge { border-color: #404b58; background: #171d25; }
+.panel { background: linear-gradient(155deg,#1d232b 0%, #14191f 30%, #10151b 100%); border-color: #3a424e; }
+.panel-body { padding: 20px 20px calc(30px + env(safe-area-inset-bottom)); scrollbar-width: thin; scrollbar-color: #455160 transparent; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .19em; color: #ffa16f; }
+.plan-heading { padding: 4px 0 9px; border-bottom: 1px solid #3b444e; }
+.plan-heading .panel-title { font-size: 31px; letter-spacing: -.015em; margin-top: 3px; }
+.view > * + * { margin-top: 13px; }
+.field > label, .field-label, legend { font-weight: 700; color: #c4cbd4; }
+.input, .segmented, .profile, .card, .outing { background: #11161c; border-color: #3a4552; }
+.input, .segmented, .profile { border-radius: 11px; }
+.input:focus { box-shadow: 0 0 0 3px #ff70342c; }
+.place-tools { gap: 2px; }
+.place-tools .icon-btn { background: #222b35; border: 1px solid #394653; }
+.segmented { padding: 4px; }
+.segmented label { min-height: 44px; }
+.segmented input:checked + label { background: #323c48; color: #fff; box-shadow: inset 0 0 0 1px #526274; }
+.profile { padding: 11px 38px 11px 17px; }
+.profile::before { width: 3px; top: 8px; bottom: 8px; }
+.profile::after { content: ''; position: absolute; right: 13px; top: 16px; width: 15px; height: 15px; border: 1px solid #687786; border-radius: 50%; }
+.profiles input:checked + .profile { background: linear-gradient(115deg,#49271d,#231c1b); border-color: #f47e45; }
+.profiles input:checked + .profile::after { background: var(--accent); border: 4px solid #301b14; outline: 1px solid var(--accent); }
+.profile-name { font-size: 19px; letter-spacing: .01em; }
+.profile-desc { line-height: 1.25; }
+.btn { border-radius: 11px; }
+.btn-primary { background: linear-gradient(120deg,#ff9b61,#ff7034); border-color: #ff8e52; color: #261005; font-weight: 700; box-shadow: 0 4px 15px #ff703422; }
+.btn-primary:hover { background: #ff9e68; }
+.btn-lg { min-height: 54px; }
+.result { background: linear-gradient(145deg,#262d37,#1a2028); border: 1px solid #46515e; padding: 15px; border-radius: 15px; box-shadow: 0 8px 26px #0004; }
+.result h3 { font-size: 24px; }
+.stats { gap: 6px; }
+.stats div { background: #10161d; border: 1px solid #394552; padding: 8px; min-width: 0; }
+.stats dd { color: #ff9c6a; font-size: clamp(19px, 2vw, 26px); }
+.stats dt { font-size: 13px; line-height: 1.1; min-height: 2.2em; }
+.meter { height: 10px; background: #080b10; }
+.warnings li { border-radius: 10px; background: #10161d; }
+.maplibregl-ctrl-group { border-radius: 12px !important; overflow: hidden; box-shadow: 0 6px 20px #0007 !important; }
+.maplibregl-ctrl-group button { width: 44px !important; height: 44px !important; }
+.sheet-handle .grip { background: #75828e; }
+@media (max-width: 760px) {
+  :root { --top: 56px; --sheet-open-height: min(69dvh, calc(100% - 48px)); --sheet-mid-height: 46dvh; }
+  .topbar { gap: 7px; padding-inline: max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right)); }
+  .brand { gap: 0; }
+  .brand-icon { width: 34px; height: 34px; border-radius: 8px; }
+  .nav { flex: 1; min-width: 0; justify-content: center; gap: 1px; padding: 2px; }
+  .nav-btn { flex: 1 0 auto; padding: 0 7px; font-size: 14px; min-height: 40px; }
+  .count:not(:empty) { min-width: 16px; padding: 0 4px; font-size: 12px; margin-left: 2px; }
+  .sync-badge { min-height: 40px; padding-inline: 8px; }
+  .panel { border-radius: 20px 20px 0 0; box-shadow: 0 -12px 36px #0008; }
+  body.sheet-open .panel { height: var(--sheet-open-height); }
+  body.sheet-mid .panel { height: var(--sheet-mid-height); }
+  .panel-body { padding: 5px 15px calc(25px + env(safe-area-inset-bottom)); }
+  .plan-heading .panel-title { font-size: 28px; }
+  .sheet-handle { padding-top: 9px; min-height: 32px; }
+  .stats dd { font-size: 20px; }
+  .result { padding: 12px; }
+  .maplibregl-ctrl-bottom-right { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  body.sheet-mid .maplibregl-ctrl-bottom-right { bottom: var(--sheet-mid-height); }
+  body.sheet-open .maplibregl-ctrl-bottom-right { bottom: 0; } /* masqué par le panneau pendant la saisie */
+}
+/* Le calcul reste accessible sans descendre jusqu'au bas du formulaire. */
+.plan-footer {
+  display: grid; flex: none; gap: 8px; padding: 11px 20px calc(13px + env(safe-area-inset-bottom));
+  background: #151b22; border-top: 1px solid #424c58; box-shadow: 0 -7px 22px #0004;
+}
+.plan-footer .actions { margin: 0; }
+.panel-body { padding-bottom: 20px; }
+.field-hint:empty { display: none; }
+#vias > p { margin: 4px 0; font-size: 15px; }
+@media (max-width: 760px) {
+  .plan-footer { padding: 8px 15px calc(9px + env(safe-area-inset-bottom)); gap: 5px; }
+  .plan-footer .btn-lg { min-height: 48px; }
+  body:not(.sheet-open):not(.sheet-mid) .plan-footer { display: none; }
+}
