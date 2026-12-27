@@ -90,6 +90,10 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     await page.getByRole('button', { name: 'Calculer' }).click();
     await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('.stats')).toContainText('km');
+    if (await page.locator('#sheet-toggle').isVisible()) {
+      await expect(page.locator('#sheet-toggle')).toBeInViewport();
+      expect(await page.locator('#panel').evaluate(el => el.scrollTop)).toBe(0);
+    }
     // les points générés pour la boucle sont accrochés à des routes revêtues
     expect(m.routeRequests[0].locations[1].search_filter.min_road_class).toBe('tertiary');
     expect(m.routeRequests[0].costing).toBe('motorcycle');

@@ -139,6 +139,15 @@ export class App {
     setTimeout(() => this.map.resize(), 260);
   }
 
+  private scrollPanelTo(el: HTMLElement, block: 'start' | 'nearest' = 'start') {
+    const body = $('#panel-body');
+    const outer = body.getBoundingClientRect();
+    const inner = el.getBoundingClientRect();
+    const delta = block === 'start' || inner.top < outer.top ? inner.top - outer.top
+      : Math.max(0, inner.bottom - outer.bottom);
+    body.scrollTo({ top: body.scrollTop + delta, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+
   private toggleSheet() {
     const b = document.body.classList;
     this.setSheet(b.contains('sheet-open') || b.contains('sheet-mid') ? 'closed' : 'open');
@@ -616,7 +625,7 @@ export class App {
     this.renderResult(r);
     this.updateSummary();
     if (this.isMobile()) this.setSheet('mid');
-    document.getElementById('result')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    this.scrollPanelTo($('#result'));
     const displayedRoute = d.route;
     setTimeout(() => { if (this.draft.route === displayedRoute) this.map.fit(simplified); }, this.isMobile() ? 280 : 0);
     announce(`Parcours calculé : ${formatKm(b.route.lengthKm)}, ${formatDuration(b.route.timeS)}.${r.warnings.length ? ` ${r.warnings.length} avertissement(s).` : ''}`);
@@ -686,7 +695,7 @@ export class App {
     );
     const meta = r ? h('p', { class: 'muted small' }, `${r.candidates.length} variante(s) comparée(s) · ${r.requests} calcul(s) · profil ${PROFILES[d.profile].label}`) : null;
     const warningCount = route.warnings.filter(w => w.severity === 'warn').length;
-    const warningShortcut = warningCount ? h('button', { type: 'button', class: 'warning-shortcut', 'aria-controls': 'route-warnings', onclick: () => warns.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, icon('warn', 15), `${warningCount} point${warningCount > 1 ? 's' : ''} à vérifier`, h('span', { class: 'muted' }, 'Voir')) : null;
+    const warningShortcut = warningCount ? h('button', { type: 'button', class: 'warning-shortcut', 'aria-controls': 'route-warnings', onclick: () => this.scrollPanelTo(warns, 'nearest') }, icon('warn', 15), `${warningCount} point${warningCount > 1 ? 's' : ''} à vérifier`, h('span', { class: 'muted' }, 'Voir')) : null;
     box.append(h('h3', {}, 'Parcours proposé'), stats, meter);
     if (warningShortcut) box.append(warningShortcut);
     box.append(actions, warns);

@@ -448,7 +448,7 @@ body.picking .map { cursor: crosshair; outline: 3px solid var(--accent); outline
 .pa-mode:disabled { opacity:.5; cursor:progress; }
 .pa-map-modes.terrain-offline .pa-mode[data-perspective="3d"]::after { content:' •'; color:var(--warn); }
 @media (max-width:760px) {
-  :root { --top:56px; --sheet-open-height:min(65dvh, calc(100% - 72px)); --sheet-mid-height:44dvh; }
+  :root { --top:56px; --sheet-open-height:min(65dvh, calc(100% - 72px)); --sheet-mid-height:49dvh; }
   .topbar { background:#101417; padding-inline:max(9px, env(safe-area-inset-left)) max(9px, env(safe-area-inset-right)); }
   .nav-btn { min-height:39px; padding-inline:7px; }
   .panel { inset:auto 8px 8px; width:auto; border:1px solid #3b444a; border-radius:23px; box-shadow:0 -10px 32px #0008; }
