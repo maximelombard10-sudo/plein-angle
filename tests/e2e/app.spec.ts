@@ -29,6 +29,37 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     await expect(go).toBeInViewport();
   });
 
+  test('relief : choix 2D/3D mémorisé et itinéraire conservé', async ({ page }) => {
+    const m = await mockServices(page, true);
+    await page.addInitScript(() => { if (!localStorage.getItem('plein-angle:view')) localStorage.setItem('plein-angle:view', JSON.stringify({ lat: 45.9, lon: 6.1, zoom: 10 })); });
+    const errors: string[] = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const dem = page.waitForResponse(r => r.url().startsWith('https://tiles.mapterhorn.com/') && r.ok());
+    await page.goto('./');
+    const flat = page.getByRole('button', { name: '2D', exact: true });
+    const relief = page.getByRole('button', { name: '3D', exact: true });
+    await expect(relief).toBeEnabled();
+    await dem;
+    await expect(relief).toHaveAttribute('aria-pressed', 'true');
+    // Le panneau peut masquer les commandes sur un petit écran.
+    if (await page.locator('#sheet-toggle').isVisible()) await page.locator('#sheet-toggle').click();
+    await flat.click();
+    await expect(flat).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(flat).toBeEnabled();
+    await expect(flat).toHaveAttribute('aria-pressed', 'true');
+    await pickPlace(page, 'Départ', 'Annecy');
+    await page.getByRole('button', { name: 'Calculer', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toBeVisible({ timeout: 60000 });
+    const summary = await page.locator('.stats').innerText();
+    const before = m.routeRequests.length;
+    await relief.click();
+    await expect(relief).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.locator('.stats').innerText()).toBe(summary);
+    expect(m.routeRequests.length).toBe(before);
+    expect(errors).toEqual([]);
+  });
+
   test('icônes mobiles et manifeste installable, chemins valides', async ({ page }) => {
     await mockServices(page);
     await page.goto('./');
@@ -59,6 +90,10 @@ test.describe('Plein Angle — parcours utilisateur', () => {
     await page.getByRole('button', { name: 'Calculer' }).click();
     await expect(page.getByRole('heading', { name: 'Parcours proposé' })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('.stats')).toContainText('km');
+    if (await page.locator('#sheet-toggle').isVisible()) {
+      await expect(page.locator('#sheet-toggle')).toBeInViewport();
+      expect(await page.locator('#panel').evaluate(el => el.scrollTop)).toBe(0);
+    }
     // les points générés pour la boucle sont accrochés à des routes revêtues
     expect(m.routeRequests[0].locations[1].search_filter.min_road_class).toBe('tertiary');
     expect(m.routeRequests[0].costing).toBe('motorcycle');

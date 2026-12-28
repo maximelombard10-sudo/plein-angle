@@ -28,6 +28,13 @@ export interface MapCallbacks {
   onPointClick(id: string): void;
 }
 
+const TERRAIN_ID = 'pa-terrain';
+const SHADE_ID = 'pa-shade';
+const PERSPECTIVE_KEY = 'plein-angle:map-3d';
+const PITCH_3D = 48;
+const TERRAIN_MIN_ZOOM = 7;
+const motionDuration = (ms: number) => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
+
 const EMPTY = { type: 'FeatureCollection' as const, features: [] };
 
 export class MapView {
@@ -36,6 +43,12 @@ export class MapView {
   private ready: Promise<void>;
   private pendingRoute: { route: LatLng[]; zones: LatLng[][] } | null = null;
   readonly available: boolean;
+  private perspective = true;
+  private terrainReady = false;
+  private terrainErrors = 0;
+  private mapModeControl: HTMLElement | null = null;
+  private lastFit: LatLng[] = [];
+  private controlsReady = false;
 
   constructor(container: HTMLElement, styleUrl: string, center: { lat: number; lon: number; zoom: number }, private cb: MapCallbacks) {
     this.available = supportsWebGL();
@@ -45,6 +58,7 @@ export class MapView {
       this.ready = Promise.resolve();
       return;
     }
+    try { this.perspective = localStorage.getItem(PERSPECTIVE_KEY) !== 'false'; } catch { /* preference facultative */ }
     const map = new maplibregl.Map({
       container,
       style: styleUrl,
@@ -52,33 +66,162 @@ export class MapView {
       zoom: center.zoom,
       attributionControl: { compact: true },
       cooperativeGestures: false,
-      dragRotate: false,
-      pitchWithRotate: false,
+      pitch: this.perspective ? PITCH_3D : 0,
+      maxPitch: 60,
+      dragRotate: true,
+      pitchWithRotate: true,
     });
-    map.touchZoomRotate.disableRotation();
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    // Les gestes de rotation restent accessibles en relief ; la boussole remet le nord.
+    if (!this.perspective) { map.touchZoomRotate.disableRotation(); map.touchPitch.disable(); map.dragRotate.disable(); }
+    map.addControl(new maplibregl.NavigationControl({ showCompass: true, visualizePitch: false }), 'top-right');
+    const mode = h('div', { class: 'pa-map-modes maplibregl-ctrl', role: 'group', 'aria-label': 'Vue de la carte' },
+      h('button', { type: 'button', class: 'pa-mode', 'data-perspective': '2d', 'aria-pressed': 'false', title: 'Carte à plat' }, '2D'),
+      h('button', { type: 'button', class: 'pa-mode', 'data-perspective': '3d', 'aria-pressed': 'true', title: 'Carte en relief 3D' }, '3D'));
+    this.mapModeControl = mode;
+    this.refreshModeControl();
+    mode.querySelectorAll<HTMLButtonElement>('button').forEach(b => {
+      b.disabled = true;
+      b.addEventListener('click', () => this.setPerspective(b.dataset.perspective === '3d'));
+    });
+    map.addControl({ onAdd: () => mode, onRemove: () => mode.remove() }, 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
     this.map = map;
     this.ready = new Promise((resolve) => {
       const init = () => {
         if (map.getSource('route')) return resolve();
+        this.styleBasemap();
         map.addSource('route', { type: 'geojson', data: EMPTY });
         map.addSource('zones', { type: 'geojson', data: EMPTY });
+        map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff762e', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 6, 14, 17], 'line-opacity': 0.18, 'line-blur': 5 } });
         map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#140a05', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 5, 14, 11], 'line-opacity': 0.9 } });
         map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ff6a2b', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 14, 6] } });
         map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffd23f', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 4, 14, 9], 'line-dasharray': [1, 1.2] } });
+        this.controlsReady = true;
+        this.mapModeControl?.querySelectorAll<HTMLButtonElement>('button').forEach(b => b.disabled = false);
+        this.syncTerrain();
         resolve();
         if (this.pendingRoute) this.setRoute(this.pendingRoute.route, this.pendingRoute.zones);
       };
       map.on('load', init);
-      // si le style distant ne se charge pas, on installe quand même les couches
-      map.on('error', (e) => console.warn('Carte :', (e as unknown as { error?: Error }).error?.message ?? 'erreur'));
+      map.on('zoomend', () => this.syncTerrain());
+      map.on('sourcedata', e => {
+        if (e.sourceId === TERRAIN_ID && e.sourceDataType === 'content' && e.tile) this.terrainReady = true;
+      });
+      map.on('error', e => {
+        const error = e as unknown as { sourceId?: string; error?: Error };
+        // En cas d'échec du service relief, revenir à la perspective simple ; le
+        // calcul d'itinéraire et la carte vectorielle restent disponibles.
+        if (error.sourceId === TERRAIN_ID && !this.terrainReady && ++this.terrainErrors >= 3) {
+          this.disableTerrain();
+          this.mapModeControl?.classList.add('terrain-offline');
+          this.refreshModeControl();
+        }
+        console.warn('Carte :', error.error?.message ?? 'erreur');
+      });
     });
     map.on('click', (e: MapMouseEvent) => {
       const target = e.originalEvent?.target as HTMLElement | null;
       if (target?.closest('.pa-marker')) return;
       this.cb.onMapClick({ lat: e.lngLat.lat, lon: e.lngLat.lng }, { x: e.point.x, y: e.point.y });
     });
+  }
+
+  /** Palette lisible sur une carte sombre, sans modifier la géométrie des données. */
+  private styleBasemap() {
+    const m = this.map;
+    if (!m) return;
+    const set = (id: string, key: 'background-color' | 'fill-color' | 'line-color', val: string) => {
+      if (m.getLayer(id)) m.setPaintProperty(id, key, val);
+    };
+    set('background', 'background-color', '#1b2428');
+    set('water', 'fill-color', '#253f4c');
+    set('waterway', 'line-color', '#345664');
+    set('landuse_park', 'fill-color', '#283a32');
+    set('landuse_residential', 'fill-color', '#323a3e');
+    set('highway_path', 'line-color', '#3b4548');
+    set('highway_minor', 'line-color', '#3b4649');
+    set('highway_major_inner', 'line-color', '#56636a');
+    set('highway_major_subtle', 'line-color', '#4b575d');
+    set('highway_motorway_subtle', 'line-color', '#49555b');
+    for (const layer of m.getStyle().layers ?? []) {
+      if (layer.type === 'symbol' && layer.layout?.['text-field']) {
+        m.setPaintProperty(layer.id, 'text-color', '#b6c1c5');
+        m.setPaintProperty(layer.id, 'text-halo-color', '#162024');
+        m.setPaintProperty(layer.id, 'text-halo-width', 1);
+      }
+    }
+  }
+
+  private refreshModeControl() {
+    this.mapModeControl?.querySelectorAll<HTMLButtonElement>('button').forEach(b => {
+      const active = (b.dataset.perspective === '3d') === this.perspective;
+      b.setAttribute('aria-pressed', String(active));
+      if (b.dataset.perspective === '3d') b.title = this.mapModeControl?.classList.contains('terrain-offline')
+        ? 'Perspective 3D — relief indisponible temporairement' : 'Carte en relief 3D';
+    });
+  }
+
+  private syncTerrain() {
+    const m = this.map;
+    if (!m || !this.controlsReady) return;
+    if (this.perspective && m.getZoom() >= TERRAIN_MIN_ZOOM && !this.mapModeControl?.classList.contains('terrain-offline')) this.enableTerrain();
+    else if (m.getZoom() < TERRAIN_MIN_ZOOM || !this.perspective) this.disableTerrain();
+  }
+
+  private enableTerrain() {
+    const m = this.map;
+    if (!m || m.getTerrain()) return;
+    try {
+      if (!m.getSource(TERRAIN_ID)) {
+        m.addSource(TERRAIN_ID, {
+          type: 'raster-dem', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
+          tileSize: 512, maxzoom: 12, encoding: 'terrarium',
+          attribution: '<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener noreferrer">© Mapterhorn</a>',
+        });
+      }
+      this.terrainErrors = 0;
+      this.terrainReady = false;
+      m.setTerrain({ source: TERRAIN_ID, exaggeration: 1 });
+      // Une source plus légère séparée pour les ombres, sous les routes et noms.
+      if (!m.getSource(SHADE_ID)) {
+        m.addSource(SHADE_ID, { type: 'raster-dem', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], tileSize: 512, maxzoom: 10, encoding: 'terrarium' });
+        const before = m.getLayer('waterway') ? 'waterway' : 'route-glow';
+        m.addLayer({ id: SHADE_ID, type: 'hillshade', source: SHADE_ID, paint: {
+          'hillshade-exaggeration': .45, 'hillshade-shadow-color': '#080d10',
+          'hillshade-highlight-color': '#c4d2d4', 'hillshade-accent-color': '#304740',
+        } }, before);
+      }
+      this.mapModeControl?.classList.remove('terrain-offline');
+    } catch { this.mapModeControl?.classList.add('terrain-offline'); }
+  }
+
+  private disableTerrain() {
+    const m = this.map;
+    try {
+      if (m?.getTerrain()) m.setTerrain(null);
+      if (m?.getLayer(SHADE_ID)) m.removeLayer(SHADE_ID);
+      if (m?.getSource(SHADE_ID)) m.removeSource(SHADE_ID);
+      if (m?.getSource(TERRAIN_ID)) m.removeSource(TERRAIN_ID);
+    } catch { /* carte prête ou arrêt en cours */ }
+  }
+
+  private setPerspective(enabled: boolean) {
+    const m = this.map;
+    if (!m || !this.controlsReady) return;
+    if (this.perspective === enabled && !this.mapModeControl?.classList.contains('terrain-offline')) return;
+    this.perspective = enabled;
+    try { localStorage.setItem(PERSPECTIVE_KEY, String(enabled)); } catch { /* preference facultative */ }
+    if (enabled) {
+      this.mapModeControl?.classList.remove('terrain-offline');
+      this.syncTerrain();
+      m.touchZoomRotate.enableRotation(); m.touchPitch.enable(); m.dragRotate.enable();
+    } else {
+      this.disableTerrain();
+      m.touchZoomRotate.disableRotation(); m.touchPitch.disable(); m.dragRotate.disable();
+    }
+    this.refreshModeControl();
+    if (this.lastFit.length > 1) this.fit(this.lastFit);
+    else m.easeTo({ pitch: enabled ? PITCH_3D : 0, bearing: 0, duration: motionDuration(450) });
   }
 
   get center(): LatLng | undefined {
@@ -97,6 +240,7 @@ export class MapView {
 
   setRoute(route: LatLng[], zones: LatLng[][] = []) {
     if (!this.map) return;
+    if (!route.length) this.lastFit = [];
     const src = this.map.getSource('route') as GeoJSONSource | undefined;
     if (!src) {
       this.pendingRoute = { route, zones };
@@ -140,20 +284,23 @@ export class MapView {
 
   fit(points: LatLng[]) {
     if (!this.map || !points.length) return;
+    this.lastFit = points;
     if (points.length === 1) {
-      this.map.easeTo({ center: [points[0].lon, points[0].lat], zoom: Math.max(this.map.getZoom(), 11) });
+      this.map.easeTo({ center: [points[0].lon, points[0].lat], zoom: Math.max(this.map.getZoom(), 11), pitch: this.perspective ? PITCH_3D : 0, duration: motionDuration(450) });
       return;
     }
     const [a, b, c, d] = bbox(points);
     const mobile = window.matchMedia('(max-width: 760px)').matches;
-    // La carte occupe déjà l'espace restant à droite sur ordinateur. Sur mobile
-    // mesurer le panneau réel (ouvert, mi-hauteur ou réduit), pas un offset fixe.
+    // Le panneau flotte au-dessus de la carte. Cadrer dans l'espace réellement visible.
     const height = this.map.getContainer().clientHeight;
-    const sheet = document.getElementById('panel')?.getBoundingClientRect().height ?? 0;
-    const bottom = Math.min(sheet + 16, Math.max(16, height - 90));
+    const panel = document.getElementById('panel')?.getBoundingClientRect();
+    const sheet = panel?.height ?? 0;
+    const bottom = Math.min(sheet + 24, Math.max(24, height - 112));
+    const left = Math.min((panel?.right ?? 0) + 32, Math.max(32, this.map.getContainer().clientWidth - 180));
     this.map.fitBounds([[a, b], [c, d]], {
-      padding: mobile ? { top: 24, bottom, left: 24, right: 24 } : { top: 52, bottom: 52, left: 52, right: 52 },
-      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600,
+      padding: mobile ? { top: 24, bottom, left: 20, right: 82 } : { top: 52, bottom: 52, left, right: 64 },
+      pitch: this.perspective ? PITCH_3D : 0, bearing: 0,
+      duration: motionDuration(600),
       maxZoom: 14,
     });
   }
